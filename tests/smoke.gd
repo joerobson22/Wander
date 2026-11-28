@@ -61,6 +61,8 @@ func _run() -> void:
 	app.set_setting("debug_theme", "light")
 	# An ordinary day, whatever today's date (holidays are tried at the end).
 	app.set_setting("debug_holiday", "none")
+	# The sample data's unlocks aren't news: no popup for them.
+	app.take_unlocks()
 
 	# Long enough for the first frames to settle on a slow machine (CI), so
 	# the map is laid out before the pointer moves over it.
@@ -79,6 +81,34 @@ func _run() -> void:
 		quit(1 if _failed else 0)
 		return
 	await _shot("focus")
+
+	# Anything unlocked away from a walk pops up too: here the last cat gift
+	# arrives (as a trade-in would bring it) and finishes the table the lion
+	# needs.
+	var unlock_all = app.state.settings.get("debug_unlock_all", false)
+	var kept_gifts: Dictionary = app.state.inventory.duplicate()
+	app.state.settings["debug_unlock_all"] = false
+	for g in _content().gifts:
+		if g["table"] == "cat":
+			app.state.inventory.erase(g["id"])
+	app._changed()
+	check(not app.is_unlocked("animal", "lion") and app.take_unlocks().is_empty(), "without the cat gifts the lion is locked")
+	for g in _content().gifts:
+		if g["table"] == "cat":
+			app.state.inventory[g["id"]] = 1
+	app._changed()
+	await _wait(20)
+	var unlock_modal = _class("res://ui/modal.gd").top()
+	check(unlock_modal != null and _find(unlock_modal, func(n): return n is Label and n.text == "Lion") != null, "finishing the cat gifts pops up the lion")
+	var still_pending: Array = app.take_unlocks()
+	check(still_pending.is_empty(), "and it pops up once (%s)" % [still_pending])
+	await _shot("unlocked_popup")
+	_class("res://ui/modal.gd").close_all()
+	app.state.inventory = kept_gifts
+	app.state.settings["debug_unlock_all"] = unlock_all
+	app._changed()
+	await _wait(30)
+	check(_class("res://ui/modal.gd").top() == null, "and putting things back pops nothing more up")
 
 	# The map sits in the bottom left corner. With a mouse it grows up and to
 	# the right while the pointer is over it (an icon fading in on each
@@ -100,13 +130,13 @@ func _run() -> void:
 	check(map.get_global_rect().position.x == corner.x and is_equal_approx(map.get_global_rect().end.y, corner.y),
 		"up and to the right, from the corner")
 	await _shot("map_open")
-	var stats_tile: Vector2 = map.get_global_transform_with_canvas() * map._cell_rect(Vector2(0, 1)).get_center()
+	var stats_tile: Vector2 = map.get_global_transform_with_canvas() * map._cell_rect(Vector2(1, 0)).get_center()
 	await _point(stats_tile)
 	await _wait(30)
 	check(map.open, "moving over its tiles keeps it big")
 	await _drag(stats_tile, stats_tile, 1)
 	await _wait(40)
-	check(main._at == Vector2i(0, 1) and map.open, "clicking the stats tile goes there, and the map stays big under the pointer")
+	check(main._at == Vector2i(1, 0) and map.open, "clicking the stats tile goes there, and the map stays big under the pointer")
 	await _point(main.size * Vector2(0.6, 0.4))
 	check(not map.open, "it starts shrinking the moment the pointer leaves")
 	await _wait(20)
@@ -136,16 +166,16 @@ func _run() -> void:
 	check(not map.open and main._at == Vector2i.ZERO, "and Esc")
 	await _drag(map.get_global_rect().get_center(), map.get_global_rect().get_center(), 1)
 	await _wait(30)
-	stats_tile = map.get_global_transform_with_canvas() * map._cell_rect(Vector2(0, 1)).get_center()
+	stats_tile = map.get_global_transform_with_canvas() * map._cell_rect(Vector2(1, 0)).get_center()
 	await _drag(stats_tile, stats_tile, 1)
 	await _wait(40)
-	check(main._at == Vector2i(0, 1) and not map.open, "tapping the stats tile goes there, and the map shrinks back")
+	check(main._at == Vector2i(1, 0) and not map.open, "tapping the stats tile goes there, and the map shrinks back")
 	map.hover_grow = true
 	await _key(KEY_ESCAPE)
 	await _wait(30)
 	await _key(KEY_RIGHT)
 	await _wait(30)
-	check(main._at == Vector2i(1, 0), "right arrow key opens completed")
+	check(main._at == Vector2i(1, 0), "right arrow key opens stats")
 	await _key(KEY_ESCAPE)
 	await _wait(30)
 	check(main._at == Vector2i.ZERO, "Esc comes back to the middle")
@@ -169,7 +199,7 @@ func _run() -> void:
 	await _wait(5)
 	check(showing.call().is_empty(), "they hide while the screens slide")
 	await _wait(40)
-	check(main._at == Vector2i(1, 0) and showing.call() == [Vector2i.LEFT], "the right arrow opens completed, with just the arrow back")
+	check(main._at == Vector2i(1, 0) and showing.call() == [Vector2i.LEFT], "the right arrow opens stats, with just the arrow back")
 	var back: Control = arrows[Vector2i.LEFT]
 	await _drag(back.get_global_rect().get_center(), back.get_global_rect().get_center(), 1)
 	await _wait(40)
@@ -214,7 +244,7 @@ func _run() -> void:
 		await _drag(sr.position + Vector2(sr.size.x * 0.2, sr.size.y * 0.5), sr.position + Vector2(sr.size.x * 0.9, sr.size.y * 0.5) + Vector2(main.size.x * 0.3, 0))
 		await _wait(30)
 		check(main._at == Vector2i.ZERO, "dragging the time slider stays on the focus screen")
-		app.set_setting("debug_hour", -1.0)
+		await _set_hour(-1.0)
 		await _wait(10)
 
 	# Debug builds get an unlock-everything switch in the top left.
@@ -368,15 +398,16 @@ func _run() -> void:
 
 	# Trading in ten commons for a rare, straight from the collection.
 	var rares: int = app.state.gift_count("dog_rare")
-	app.state.inventory["dog_common"] = 12
+	var cost: int = _content().trade_cost("common")
+	app.state.inventory["dog_common"] = cost + 2
 	gifts_pane.rebuild()
 	await _wait(10)
 	var common_tile = _find(gifts_pane._grid, func(n): return _is(n, "gift_tile.gd") and n.gift_id == "dog_common")
 	common_tile._hover(true)
 	await _wait(20)
 	var ready_info = info_class.showing(common_tile)
-	check(ready_info != null and _find(ready_info, func(n): return n is Label and n.text == "12/10") != null, "the card counts towards a trade (12/10)")
-	check(ready_info != null and _find(ready_info, func(n): return n is Label and n.text == "Click to trade 10 in for a rare!") != null, "and calls you to click once there are enough")
+	check(ready_info != null and _find(ready_info, func(n): return n is Label and n.text == "%d/%d" % [cost + 2, cost]) != null, "the card counts towards a trade (%d/%d)" % [cost + 2, cost])
+	check(ready_info != null and _find(ready_info, func(n): return n is Label and n.text == "Click to trade %d in for a rare!" % cost) != null, "and calls you to click once there are enough")
 	await _shot("gift_ready")
 	common_tile._on_tapped()
 	await _wait(25)
@@ -405,7 +436,7 @@ func _run() -> void:
 	await _wait(20)
 
 	# Trading in every last one of a shelf gift takes it off the shelf.
-	app.state.inventory["dog_common"] = 10
+	app.state.inventory["dog_common"] = cost
 	app.place_on_shelf("dog_common", 0)
 	await _wait(10)
 	common_tile = _find(gifts_pane._grid, func(n): return _is(n, "gift_tile.gd") and n.gift_id == "dog_common")
@@ -434,19 +465,53 @@ func _run() -> void:
 
 	app.go("projects")
 	await _wait(50)
-	var projects_pane: Node = main._panes[Vector2i(1, 0)]
+	var projects_pane: Node = main._panes[Vector2i(0, 1)]
 	# Ongoing first: each project with its podiums of pets and places.
 	check(projects_pane._filter() == "ongoing", "projects opens on ongoing")
 	var filter: Node = _find(projects_pane, func(n): return _is(n, "dropdown.gd") and not n.sortable)
 	check(filter != null and filter.get_parent().get_global_rect().end.x - filter.get_global_rect().end.x < 4.0 and filter.get_global_rect().position.y < 90.0, "the filter is in the top right")
 	var ongoing_panels: Array = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
+	var podiums: Array = []
 	check(ongoing_panels.size() == app.state.active_projects().size(), "one panel per ongoing project (%d)" % ongoing_panels.size())
-	var podiums: Array = _all(ongoing_panels[0], func(n): return _is(n, "podium.gd"))
-	check(podiums.size() == 2, "a podium for pets and one for places")
+	# Each starts folded to its header; a tap opens it out downwards, and a
+	# tap on its header folds it again.
+	var first_fold: Control = ongoing_panels[0]._fold
+	check(first_fold.open == 0.0 and ongoing_panels[0].size.y < 90.0, "projects start folded to their header (%.0f tall)" % ongoing_panels[0].size.y)
+	var head_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(70, 26)
+	await _drag(head_at, head_at, 1)
+	await _wait(5)
+	check(first_fold.open > 0.0 and first_fold.open < 1.0, "it opens out smoothly (%.2f)" % first_fold.open)
+	await _wait(30)
+	check(first_fold.open == 1.0 and ongoing_panels[0].size.y > 200.0, "a tap opens it out (%.0f tall)" % ongoing_panels[0].size.y)
+	var inside_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(ongoing_panels[0].size.x * 0.5, ongoing_panels[0].size.y - 30.0)
+	await _drag(inside_at, inside_at, 1)
+	await _wait(30)
+	check(first_fold.open == 1.0, "a tap lower down leaves it open")
+	await _drag(head_at, head_at, 1)
+	await _wait(30)
+	check(first_fold.open == 0.0, "a tap on its header folds it again")
+	await _shot("projects_folded")
+	# Open them all to look inside; they stay open as the screen rebuilds.
+	for p in projects_pane.shown_projects():
+		projects_pane._open[p.id] = true
+	projects_pane.rebuild()
+	await _wait(20)
+	ongoing_panels = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
+	filter = _find(projects_pane, func(n): return _is(n, "dropdown.gd") and not n.sortable)
+	check(ongoing_panels.all(func(pp): return pp.is_open()), "opened projects stay open")
+	# Gifts as a count per rarity, all four spread across the panel.
+	var chips: Array = _all(ongoing_panels[0], func(n): return n is Control and n.accessibility_name.ends_with(" gifts"))
+	check(chips.size() == 4, "a gift count for each rarity (%d)" % chips.size())
+	if chips.size() == 4:
+		var body_rect: Rect2 = chips[0].get_parent().get_global_rect()
+		check(absf(chips[0].get_global_rect().position.x - body_rect.position.x) < 2.0 and absf(chips[3].get_global_rect().end.x - body_rect.end.x) < 2.0,
+			"from edge to edge (%s %s %s)" % [chips[0].get_global_rect(), chips[3].get_global_rect(), body_rect])
+	podiums = _all(ongoing_panels[0], func(n): return _is(n, "podium.gd"))
+	check(podiums.size() == (1 if app.phone_layout() else 2), "a podium for pets and one for places (one at a time on phones)")
 	var top_pets: Array = _class("res://core/stats.gd").ranked(app.state.project(ongoing_panels[0].project_id).pets)
 	var first_name: Label = _find(podiums[0], func(n): return n is Label and n.text == app.state.pet(top_pets[0][0]).name)
 	check(first_name != null, "the pet that walked most is first")
-	check(_find(ongoing_panels[0], func(n): return n is Button) == null, "an ongoing project has no grade button")
+	check(_find(ongoing_panels[0], func(n): return n is Button and not _is(n, "dropdown.gd")) == null, "an ongoing project has no grade button")
 	for panel in ongoing_panels:
 		for pod in _all(panel, func(n): return _is(n, "podium.gd")):
 			for l in _all(pod, func(n): return n is Label):
@@ -457,10 +522,10 @@ func _run() -> void:
 		check(spots[0].get_global_rect().position.x < spots[1].get_global_rect().position.x and spots[1].get_global_rect().position.x < spots[2].get_global_rect().position.x
 			and _find(spots[1], func(n): return n is Label and n.text == app.state.pet(top_pets[0][0]).name) != null, "second, first, third on one line")
 		check(absf(spots[0].get_global_rect().end.y - spots[1].get_global_rect().end.y) < 1.0 and absf(spots[2].get_global_rect().end.y - spots[1].get_global_rect().end.y) < 1.0, "bottoms level")
-	# When it ran sits in the top right, level with the name.
-	var dates: Label = _find(ongoing_panels[0], func(n): return n is Label and n.text.ends_with("now"))
-	check(dates != null and dates.get_global_rect().position.y < podiums[0].get_global_rect().position.y
-		and ongoing_panels[0].get_global_rect().end.x - dates.get_global_rect().end.x < 24.0, "the dates are in the top right")
+	# When it started sits in the bottom right.
+	var dates: Label = _find(ongoing_panels[0], func(n): return n is Label and n.text.begins_with("Started "))
+	check(dates != null and dates.get_global_rect().position.y > podiums[0].get_global_rect().end.y - 1.0
+		and ongoing_panels[0].get_global_rect().end.x - dates.get_global_rect().end.x < 24.0, "\"Started ...\" is in the bottom right")
 	if main.size.x >= 1200 and main.size.y >= 780:
 		var list_box: Control = projects_pane.scroll
 		check(ongoing_panels[0].get_global_rect().end.y <= list_box.get_global_rect().end.y + 1.0, "on a computer the first project fits without scrolling (%.0f > %.0f)" % [ongoing_panels[0].get_global_rect().end.y, list_box.get_global_rect().end.y])
@@ -500,8 +565,10 @@ func _run() -> void:
 		# On its name, top left (the middle can be under the minimap).
 		var on_panel: Vector2 = ungraded_panel.get_global_rect().position + Vector2(70, 26)
 		await _drag(on_panel, on_panel, 1)
-		await _wait(15)
-		check(not _class("res://ui/modal.gd").is_open(), "the rest of the panel doesn't open anything")
+		await _wait(30)
+		check(not _class("res://ui/modal.gd").is_open() and ungraded_panel.is_open(), "the rest of the header just opens it")
+		var ended: Label = _find(ungraded_panel, func(n): return n is Label and n.text.contains(" – "))
+		check(ended != null, "a completed project says when it started and finished")
 		await _shot("completed_ungraded")
 		var at_ask: Vector2 = ask.get_global_rect().get_center()
 		await _drag(at_ask, at_ask, 1)
@@ -542,14 +609,15 @@ func _run() -> void:
 	var y: float = maxf(r.position.y, projects_pane.scroll.get_global_rect().position.y) + 30.0
 	await _drag(Vector2(r.end.x - 30.0, y), Vector2(r.end.x - 30.0 - r.size.x * 0.3, y), 8, 0.0, false)
 	await _wait(2)
-	check(row._offset < -r.size.x * 0.2 and main._at == Vector2i(1, 0), "the panel follows the finger, not the screen")
+	check(row._offset < -r.size.x * 0.2 and main._at == Vector2i(0, 1), "the panel follows the finger, not the screen")
 	await _shot("projects_swiping")
 	await _drag_on(Vector2(r.end.x - 30.0 - r.size.x * 0.3, y), Vector2(r.end.x - 30.0 - r.size.x * 0.5, y), 4)
 	await _wait(20)
 	await _shot("projects_confetti")
 	await _wait(80)
 	check(app.state.project(row_id).is_complete() and app.state.active_projects().size() == going - 1, "a long swipe left completes it")
-	check(main._at == Vector2i(1, 0), "and the screen stays put")
+	check(main._at == Vector2i(0, 1), "and the screen stays put")
+	check(_find(_class("res://ui/modal.gd").layer, func(n): return n is Button and n.text == "Undo") != null, "completing it offers Undo too")
 	row = _find(projects_pane, func(n): return _is(n, "swipe_row.gd"))
 	row_id = row.content.project_id
 	projects_pane.scroll.ensure_control_visible(row)
@@ -569,9 +637,48 @@ func _run() -> void:
 		undo.pressed.emit()
 		await _wait(30)
 	check(app.state.project(row_id) != null, "Undo brings it back")
+	# Showing them all, a project completed holds its green flash under the
+	# confetti, fades, the list closes up, then it rises back in where it
+	# now belongs.
+	app.set_setting("projects_filter", "all")
+	await _wait(30)
+	var all_row: Control = _find(projects_pane, func(n): return _is(n, "swipe_row.gd") and not app.state.project(n.content.project_id).is_complete())
+	check(all_row != null, "an ongoing project in the full list")
+	if all_row:
+		var all_id: String = all_row.content.project_id
+		projects_pane._on_swiped(-1, all_row, all_id)
+		await _wait(18)
+		check(all_row.content.modulate.a > 0.9 and all_row._flash.strength > 0.4, "it holds its green flash while the confetti flies")
+		await _shot("projects_all_confetti")
+		await _wait(52)
+		var back_row: Control = _find(projects_pane, func(n): return _is(n, "swipe_row.gd") and n.content.project_id == all_id)
+		check(back_row != null and back_row != all_row and app.state.project(all_id).is_complete(), "it comes back into the list, completed")
+		await _wait(45)
+		check(back_row != null and back_row.content.modulate.a > 0.99 and back_row._rise == 0.0, "rising and fading into place")
+		app.reopen_project(all_id)
+		await _wait(20)
+	app.set_setting("projects_filter", "ongoing")
+	await _wait(20)
 	# Put the completed one back, so the rest of the run sees the sample.
 	app.reopen_project(app.state.completed_projects().filter(func(p): return p.grade == "")[0].id)
 	await _wait(20)
+
+	# On a phone the screen fits across: the stats, the menus and every
+	# project, each with one podium at a time picked from its menu.
+	app.set_setting("debug_phone_view", true)
+	await _wait(40)
+	app.go("projects")
+	await _wait(50)
+	projects_pane = main._panes[Vector2i(0, 1)]
+	var phone_panels: Array = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
+	var wide: Array = _all(projects_pane, func(n): return n is Control and n.is_visible_in_tree() and n.get_global_rect().end.x > main.size.x + 0.5 \
+		and not (n.get_parent() is ScrollContainer))
+	check(wide.is_empty(), "on a phone nothing on projects reaches past the screen (%s)" % ", ".join(wide.slice(0, 4).map(func(n): return "%s %s" % [n.get_class(), n.get_global_rect()])))
+	check(not phone_panels.is_empty() and phone_panels.all(func(pp): return _all(pp, func(n): return _is(n, "podium.gd")).size() == 1),
+		"and each project shows one podium, with a menu")
+	await _shot("projects_phone")
+	app.set_setting("debug_phone_view", false)
+	await _wait(40)
 
 	app.go("profile")
 	await _wait(50)
@@ -803,7 +910,7 @@ func _run() -> void:
 	app.go("stats")
 	await _wait(50)
 	# The projects under the chart drag sideways from anywhere on them.
-	var legend_strip: ScrollContainer = main._panes[Vector2i(0, 1)]._legend.get_parent().get_parent()
+	var legend_strip: ScrollContainer = main._panes[Vector2i(1, 0)]._legend.get_parent().get_parent()
 	var legend_bar := legend_strip.get_h_scroll_bar()
 	if legend_bar.max_value > legend_bar.page + 20.0:
 		var on_strip := legend_strip.get_global_rect().get_center()
@@ -811,27 +918,28 @@ func _run() -> void:
 		await _wait(30)
 		check(legend_strip.scroll_horizontal > 40, "dragging the projects list scrolls it (%d)" % legend_strip.scroll_horizontal)
 		check(not modal_class.is_open(), "without opening a project")
-		check(main._at == Vector2i(0, 1), "or swiping away")
+		check(main._at == Vector2i(1, 0), "or swiping away")
 		await _shot("stats_strip_dragged")
 		legend_strip.scroll_horizontal = 0
 		await _wait(5)
-	# Pills (the project chips, dropdowns) shade under the pointer rather
-	# than grow, so the strip never cuts them off.
+	# Buttons (the project chips here) shade under the pointer rather than
+	# grow, so the strip never cuts them off.
 	var chip: Button = _find(legend_strip, func(n): return n is Button and n.text != "")
 	if chip:
 		await _point(chip.get_global_rect().get_center())
 		await _wait(20)
 		check(is_equal_approx(chip.scale.x, 1.0), "a chip doesn't grow under the pointer (%.2f)" % chip.scale.x)
-		check(_class("res://ui/hover_grow.gd").is_pill(chip), "it counts as a pill")
 		await _point(Vector2(4, 4))
 		await _wait(5)
-	main._panes[Vector2i(0, 1)]._show_piece(app.state.projects[0].id, 0)
+	main._panes[Vector2i(1, 0)]._show_piece(app.state.projects[0].id, 0)
 	await _wait(25)
 	await _shot("stats_popup")
 	var project_popup: Node = modal_class.top()
 	var project_panel: Control = _find(project_popup.body, func(n): return _is(n, "project_panel.gd"))
 	check(project_popup.body.get_child_count() == 1 and project_panel != null, "the project popup is just its panel")
 	check(_find(project_popup, func(n): return n is Label and n.text.begins_with("Still in progress")) == null, "with no note under it")
+	check(_find(project_popup, func(n): return n is Label and (n.text.contains("this week") or n.text.contains(" on "))) == null, "and no time-this-week line")
+	check(_find(project_popup, func(n): return n is Label and (n.text.begins_with("Started ") or n.text.contains(" – "))) != null, "just when it ran, bottom right")
 	var project_close: Button = _find(project_panel, func(n): return n is Button and n.accessibility_name == "Close") if project_panel else null
 	check(project_close != null and project_close.mouse_filter == Control.MOUSE_FILTER_STOP, "a close button in its corner")
 	if project_close:
@@ -843,21 +951,21 @@ func _run() -> void:
 	check(not modal_class.is_open(), "which closes it")
 	if modal_class.is_open():
 		_close_modal()
-	await _stats_and_friends(main)
+	await _stats_fits(main)
 	await _stats_periods(main)
-	main._panes[Vector2i(0, 1)]._select(main._panes[Vector2i(0, 1)]._start - 7)
+	main._panes[Vector2i(1, 0)]._select(main._panes[Vector2i(1, 0)]._start - 7)
 	await _wait(10)
 
 	# A small wheel turn moves between screens, once per turn.
 	await create_timer(0.3).timeout
-	await _wheel(Vector2(main.size.x * 0.5, 30), MOUSE_BUTTON_WHEEL_UP)
-	await _wheel(Vector2(main.size.x * 0.5, 30), MOUSE_BUTTON_WHEEL_UP)
+	await _wheel(Vector2(main.size.x * 0.5, 30), MOUSE_BUTTON_WHEEL_LEFT)
+	await _wheel(Vector2(main.size.x * 0.5, 30), MOUSE_BUTTON_WHEEL_LEFT)
 	await _wait(40)
-	check(main._at == Vector2i.ZERO, "a wheel turn up from stats goes to the focus screen, and only one screen")
+	check(main._at == Vector2i.ZERO, "a wheel turn left from stats goes to the focus screen, and only one screen")
 	await create_timer(0.3).timeout
-	await _wheel(main.size * 0.5, MOUSE_BUTTON_WHEEL_DOWN)
+	await _wheel(main.size * 0.5, MOUSE_BUTTON_WHEEL_RIGHT)
 	await _wait(40)
-	check(main._at == Vector2i(0, 1), "a fresh turn down goes back to stats")
+	check(main._at == Vector2i(1, 0), "a fresh turn right goes back to stats")
 
 	app.go("focus")
 	await _wait(50)
@@ -942,9 +1050,42 @@ func _run() -> void:
 		"going straight back fades the lake away from where it had got to, over the beach")
 	await _wait(50)
 	check(chooser._marker.is_equal_approx(chooser._places["beach"].get_rect()) and not chooser._marker_moving, "and the highlight slides back")
+	# A fish only swims in the ocean: swiping to it takes you there, the
+	# other places fade and won't take it, and swiping on comes back.
+	app.state.settings["debug_unlock_all"] = true
+	var fish := PetData.new()
+	fish.name = "Nemo"
+	fish.animal_id = "fish"
+	fish.colours = _content().animal_default_colours("fish")
+	app.add_pet(fish)
+	chooser._build_pick(fish.id)
+	await _wait(50)
+	check(chooser._place_id() == "ocean" and chooser._scenery.biome["id"] == "ocean", "a fish is in the ocean")
+	chooser._pick_place("lake")
+	await _wait(10)
+	check(chooser._place_id() == "ocean" and absf(chooser._places["lake"].rotation) > 0.01, "the lake wiggles and it stays in the ocean")
+	var fish_view: Node = chooser._pets.items[chooser._pets.index].get_meta("view")
+	check(fish_view.helmet == "", "a fish needs no diving helmet")
+	await _wait(40)
+	await _shot("choose_ocean_fish")
+	var by_fish: int = chooser._pets.index
+	chooser._pets.go_to((by_fish + 1) % chooser._pet_list.size())
+	await _wait(50)
+	check(chooser._scenery.biome["id"] == "beach", "the next pet goes back to the beach")
+	chooser._pick_place("ocean")
+	await _wait(50)
+	var diver: Node = chooser._pets.items[chooser._pets.index].get_meta("view")
+	check(diver.helmet == "diver", "a land pet wears a diving helmet in the ocean")
+	await _shot("choose_ocean_diver")
+	chooser._pick_place("moon")
+	await _wait(50)
+	check(diver.helmet == "astronaut", "and a space helmet on the Moon")
+	chooser._pick_place("beach")
+	app.delete_pet(fish.id)
+	chooser._build_pick(chooser._current_pet_id())
+	await _wait(50)
 	# In the jungle the growth stands in front of the pets, under the words,
 	# and the scene holds still while you choose.
-	app.state.settings["debug_unlock_all"] = true
 	chooser._pick_place("jungle")
 	await _wait(50)
 	var growth: Control = chooser._scenery.front
@@ -980,7 +1121,7 @@ func _run() -> void:
 	check(_find(popup.footer, func(n): return n is Button and n.text == "New project") != null, "with New project at the bottom")
 	check(_find(popup.header, func(n): return n is Label and n.text == "Your projects") != null, "and the title stays at the top")
 	var list_area: Control = popup.body.get_child(0)
-	check(is_equal_approx(list_area.size.y, chooser.PROJECT_ROW * 3 + chooser.PROJECT_GAP * 2), "the list is three rows tall (%d)" % list_area.size.y)
+	check(is_equal_approx(list_area.size.y, chooser.PROJECT_ROW * 3 + chooser.PROJECT_GAP * 2 + 4), "the list is three rows tall, with room for the last edge (%d)" % list_area.size.y)
 	var card_height: float = popup.card.size.y
 	var picked: String = rows[1].content.accessibility_name
 	rows[1].content.get_meta("press").tapped.emit()
@@ -1016,7 +1157,7 @@ func _run() -> void:
 	await _wait(25)
 	chooser._on_left()
 	await _wait(25)
-	await _shot("rehome_confirm")
+	await _shot("delete_pet_confirm")
 	_close_modal(false)
 	await _wait(10)
 	# The paw starts adopting: the bottom buttons go, the paw becomes a tick
@@ -1045,8 +1186,11 @@ func _run() -> void:
 	check(not chooser._animal_hint.text.ends_with("to unlock"), "without \"to unlock\" on the end (%s)" % chooser._animal_hint.text)
 	await _shot("new_pet_locked")
 	chooser._animals.activated.emit(locked)
-	await _wait(2)
-	check(not modal_class.is_open() and absf(chooser._animals.items[locked].rotation) > 0.01, "tapping a locked animal wiggles it, no popup")
+	var wiggled := false
+	for i in 12:
+		await process_frame
+		wiggled = wiggled or absf(chooser._animals.items[locked].rotation) > 0.01
+	check(not modal_class.is_open() and wiggled, "tapping a locked animal wiggles it, no popup")
 	await _wait(20)
 	var table_at := -1
 	for i in _content().animals.size():
@@ -1083,9 +1227,16 @@ func _run() -> void:
 	var swatch: Button = swatch_rows[0].get_child(0)
 	check(is_equal_approx(swatch.size.x, swatch.size.y), "the swatches are circles (%s)" % swatch.size)
 	await _shot("colour_picker")
+	swatch_rows[1].get_child(6).pressed.emit()
+	await _wait(5)
 	_find(picker_modal.footer, func(n): return n is Button and n.text == "Done").pressed.emit()
 	await _wait(10)
 	check(str(app.state.settings["recent_colours"][0]) == chooser._draft.colours[0].to_html(false), "Done puts the colour first in the recents")
+	# The preview animal shows the picked colour straight away.
+	var preview = chooser._animals.items[chooser._animals.index].get_meta("view")
+	var tinted: Color = preview._material.get_shader_parameter("colour_r") if preview._material else Color.TRANSPARENT
+	check(tinted.is_equal_approx(chooser._draft.colours[0]), "the preview animal takes the picked colour (%s)" % tinted)
+	await _shot("new_pet_coloured")
 	var count: int = app.state.pets.size()
 	chooser._on_new()
 	await _wait(30)
@@ -1095,17 +1246,28 @@ func _run() -> void:
 	var new_home := str(_content().animal(app.state.pets.back().animal_id).get("home", ""))
 	check(not app.can_walk_in(new_home) or chooser._place_id() == new_home, "and the place switches to its home (%s)" % new_home)
 	await _wait(150 if _shots_dir != "" else 10)
-	# Rehoming takes the pet out of the list but keeps it on its projects.
+	# Deleting a pet takes it out of everything; Undo brings it back.
 	var leaving: PetData = chooser._current_pet()
 	chooser._on_left()
 	await _wait(20)
 	_close_modal(true)
 	await _wait(20)
-	check(leaving.is_rehomed() and not chooser._pet_list.has(leaving) and app.state.pet(leaving.id) != null, "rehoming hides the pet but keeps its record")
+	check(not chooser._pet_list.has(leaving) and app.state.pet(leaving.id) == null
+		and app.state.projects.all(func(pr): return not pr.pets.has(leaving.id)), "deleting a pet takes it out of everything")
+	var undo_pet: Button = _find(_class("res://ui/modal.gd").layer, func(n): return n is Button and n.text == "Undo")
+	check(undo_pet != null, "with an Undo button")
+	if undo_pet:
+		undo_pet.pressed.emit()
+		await _wait(20)
+	check(app.state.pet(leaving.id) != null, "Undo brings the pet back")
+	chooser._on_left()
+	await _wait(20)
+	_close_modal(true)
+	await _wait(20)
 
 	# Tapping a pet sets off: everything but the pet fades and it walks to
 	# the path; the walk opens in the same place, you walk in to join it,
-	# the lead and the project's name appear, and only a second later do you
+	# the project's name appears (no lead), and only a second later do you
 	# set off and the clock start. Then the time drops in and the
 	# encouragement types itself out.
 	var setting_off: PetData = chooser._current_pet()
@@ -1124,20 +1286,24 @@ func _run() -> void:
 	check(arriving._animal.animal_id == setting_off.animal_id and arriving._scenery.biome["id"] == setting_place, "with that pet, in the place picked")
 	await _wait(30)
 	await _shot("set_off_walking_in")
-	var home_x: float = _class("res://scenes/choose_focus/choose_focus.gd").walk_spots(arriving.size, arriving._scenery.path_y())["walker"].x
+	var home_x: float = _class("res://scenes/choose_focus/choose_focus.gd").walk_spots(arriving.size, arriving._scenery.path_y(), setting_off.animal_id)["walker"].x
 	check(arriving._walking_in and arriving._walker.position.x < home_x - 1.0, "you walk in from the left (%.0f, on the way to %.0f)" % [arriving._walker.position.x, home_x])
 	for i in 40:
-		if arriving._lead_alpha > 0.9 or app.state.active != null:
+		if arriving._title.modulate.a > 0.9 or app.state.active != null:
 			break
 		await _wait(6)
-	await _wait(12)
-	check(arriving._lead_alpha > 0.5 and arriving._title.modulate.a > 0.3 and app.state.active == null and arriving._timer.modulate.a < 0.05, "the lead and the project's name, but no time yet")
-	await _shot("set_off_lead")
-	await _wait(80)
+	check(arriving._title.modulate.a > 0.3 and app.state.active == null and arriving._timer.modulate.a < 0.05, "the project's name, but no time yet")
+	check(not arriving.has_method("_draw_lead"), "and no lead")
+	await _shot("set_off_title")
+	# The words type out quickly, so watch for them part typed.
+	var typing := false
+	var started := Time.get_ticks_msec()
+	while not typing and Time.get_ticks_msec() - started < 6000:
+		await process_frame
+		typing = typing or (arriving._quote.visible_characters > 0 and arriving._quote.visible_characters < arriving._quote.get_total_character_count())
 	check(app.state.active != null and app.state.active.pet_id == setting_off.id, "then you set off and the clock starts")
-	await _wait(40)
 	await _shot("set_off_typing")
-	check(arriving._quote.visible_characters >= 0, "the encouragement types itself out")
+	check(typing, "the encouragement types itself out")
 	await _wait(330)
 	check(arriving._quote.visible_characters == -1 and arriving._quote.text != "", "all of it")
 	check(arriving._pause.modulate.a > 0.95 and arriving._sound.modulate.a > 0.95, "and the buttons are in")
@@ -1169,19 +1335,21 @@ func _run() -> void:
 	walk._toggle_sound()
 	check(app.state.settings.get("sound") and app.state.settings.get("ambience"), "and turns it all back on")
 	# The weather picker in the top left: what you pick shows and is kept.
-	var weather_pick: Node = _find(walk, func(n): return _is(n, "dropdown.gd"))
+	var weather_pick: Node = _find(walk, func(n): return _is(n, "weather_picker.gd"))
 	check(weather_pick != null, "the weather picker is on the walk")
 	check(weather_pick.get_global_rect().position.x < main.size.x * 0.3, "in the top left")
+	check(weather_pick.size.x <= 44.0 and is_equal_approx(weather_pick.size.x, weather_pick.size.y), "a small round button")
 	check(weather_pick.get_global_rect().end.x < walk._sound.get_global_rect().position.x - 8.0, "clear of the sound button")
 	weather_pick._open()
 	await _wait(20)
 	await _shot("walk_weather_menu")
-	weather_pick._choose("rainy", null)
+	check(weather_pick._menu != null and _all(weather_pick._menu, func(n): return n is Button).size() == weather_pick._options.size(), "an icon for every kind of weather")
+	weather_pick._choose("rainy")
 	await _wait(20)
 	check(app.state.settings.get("weather") == "rainy", "the weather picked is saved")
 	check(walk._scenery.weather_kind() in ["rainy", "snowy", "sunny"], "and the place shows it its own way")
 	await _shot("walk_rain")
-	weather_pick._choose(weather_pick._options[0][0], null)
+	weather_pick._choose(weather_pick._options[0])
 	await _wait(10)
 	check(str(app.state.settings.get("weather")) in ["", "sunny"], "back to the first choice")
 
@@ -1213,7 +1381,11 @@ func _run() -> void:
 	steps[1].pressed.emit()
 	await _wait(60)
 	await _shot("walk_50min")
-	check(walk._gift.level() == 1, "50 minutes guarantees a rare gift")
+	# Past the time data/drop_table.json guarantees a rare, it's at least rare.
+	var rare_at: int = int(_content().drop_table["guaranteed"]["rare"])
+	app.state.active.start_unix -= maxi(0, rare_at + 60 - app.state.active.elapsed(app.now()))
+	await _wait(60)
+	check(walk._gift.level() == 1, "%d minutes guarantees a rare gift" % floori(rare_at / 60.0))
 	check(walk._gift.shown()["common"] < 0.01, "and common drops out of the pie")
 
 	# Past a day the clock shows days, smaller so it still fits.
@@ -1237,6 +1409,13 @@ func _run() -> void:
 	await _shot("finish_zoom")
 	await _wait(420)
 	check(finish._home.modulate.a > 0.9, "the home button fades in at the end")
+	# Whatever the walk unlocked pops up once the XP has poured in.
+	if not result.get("unlocked", []).is_empty():
+		var walk_unlocks = _class("res://ui/modal.gd").top()
+		check(walk_unlocks != null, "what the walk unlocked pops up (%s)" % [result["unlocked"]])
+		await _shot("finish_unlocked")
+		_class("res://ui/modal.gd").close_all()
+		await _wait(20)
 	check(finish._state == "ready", "the gift can be picked up")
 	check(finish._scenery.front.get_index() > finish._scenery.get_index(), "the growth stays in front of the pet")
 	check(finish._animal.get_index() > finish._walker.get_index(), "the pet stands in front of you at home")
@@ -1281,26 +1460,41 @@ func _run() -> void:
 	check(main._flows.is_empty() and main._at == Vector2i.ZERO, "home closes the flow")
 	check(absf(main._panes[Vector2i.ZERO]._orb._grow - 1.0) < 0.01, "and the orb is back to its size")
 
-	# Closing the app mid-walk ends the walk: the next launch logs it up to
-	# when the app was last open, with no gift, and shows focus ended.
+	# Closing the app mid-walk doesn't end the walk: back on it, the app
+	# asks whether you were focused meanwhile. Yes counts that time...
 	app.start_walk(app.state.projects[0].id, app.state.pets[0].id, "forest")
 	app.state.active.start_unix -= 25 * 60
-	app.state.active.last_seen_unix = app.now() - 2 * 60
-	var logged: int = app.state.total_seconds()
-	var ended: Dictionary = app._end_left_walk()
-	var stopped: int = ended["session"].focus_seconds
-	check(app.state.active == null and app.state.total_seconds() == logged + stopped, "a walk left running is logged")
-	check(stopped >= 22 * 60 and stopped <= 24 * 60, "up to when the app was last open (%ds)" % stopped)
-	check(ended["session"].gift_id == "", "with no gift")
-	main._open_flow("ended", ended, true)
-	await _wait(170)
-	var ended_screen: Node = main._flows.back().get_child(0)
-	check(ended_screen._walker.sad > 0.9 and ended_screen._animal.sad > 0.9, "you and your pet look dejected")
-	check(ended_screen._home.modulate.a > 0.5, "the way home shows")
-	await _shot("ended")
-	ended_screen.go_back()
+	check(app.check_away(app.now() - 10 * 60) and app.state.active.is_paused(), "away a while, the walk is held")
+	main._open_flow("walk", {}, true)
+	await _wait(40)
+	var away: Node = modal_class.top()
+	check(away != null and _find(away, func(n): return n is Label and n.text.contains("Were you focused for the last 10m")) != null, "and asks were you focused for the last 10m")
+	check(away != null and not away.dismissible, "which needs an answer")
+	await _shot("away_question")
+	var yes: Button = _find(away, func(n): return n is Button and n.text == "Yes, count it") if away else null
+	if yes:
+		yes.pressed.emit()
+	await _wait(20)
+	var counted: int = app.state.active.elapsed(app.now())
+	check(not app.state.active.is_paused() and counted >= 25 * 60 - 2, "yes counts the time away (%ds)" % counted)
+	# ...no doesn't, but the walk carries on.
+	app.state.active.last_seen_unix = app.now() - 5 * 60
+	app.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _wait(25)
+	away = modal_class.top()
+	var no: Button = _find(away, func(n): return n is Button and n.text == "No") if away else null
+	check(no != null, "coming back from the background asks too")
+	if no:
+		no.pressed.emit()
+	await _wait(20)
+	var kept: int = app.state.active.elapsed(app.now())
+	check(app.state.active != null and not app.state.active.is_paused() and absi(kept - (counted - 5 * 60)) <= 3, "no leaves the time away out, and walks on (%ds)" % kept)
+	app.state.active.last_seen_unix = app.now() - 20
+	check(not app.check_away(app.state.active.last_seen_unix), "a short time away just counts")
+	app.cancel_walk()
+	app.go("home")
 	await _wait(60)
-	check(main._flows.is_empty(), "home from focus ended")
+	check(main._flows.is_empty(), "home again")
 
 	# In the jungle the leaves pass in front of you and your pet.
 	app.start_walk(app.state.projects[0].id, app.state.pets[0].id, "jungle")
@@ -1334,15 +1528,15 @@ func _run() -> void:
 	check(_find(focus_pane, func(n): return _is(n, "theme_toggle.gd")) == null, "no light/dark switch any more")
 	if backdrop:
 		check(backdrop._layers.size() == 5, "five layers")
-		app.set_setting("debug_hour", 12.0)
+		await _set_hour(12.0)
 		await _wait(5)
 		check(backdrop.get_node("Sun").visible and not backdrop.get_node("Moon").visible and backdrop.get_node("NightSky").modulate.a < 0.01, "midday: the sun, no stars")
 		var sun_noon: float = backdrop.get_node("Sun").position.y
-		app.set_setting("debug_hour", 9.0)
+		await _set_hour(9.0)
 		await _wait(5)
 		check(backdrop.get_node("Sun").position.y > sun_noon, "it's lower in the morning")
 		await _shot("backdrop_morning")
-		app.set_setting("debug_hour", 23.0)
+		await _set_hour(23.0)
 		await _wait(5)
 		check(backdrop.get_node("Moon").visible and not backdrop.get_node("Sun").visible and backdrop.get_node("NightSky").modulate.a > 0.99, "at night: the moon and stars")
 		var dimmed: Color = backdrop._layers[4].self_modulate
@@ -1351,8 +1545,11 @@ func _run() -> void:
 		var near_spot: Vector2 = backdrop._layers[4].position
 		var far_spot: Vector2 = backdrop._layers[0].position
 		app.go("gifts")
-		await _wait(8)
-		check(backdrop._layers[4].position.x - near_spot.x > backdrop._layers[0].position.x - far_spot.x + 4.0, "sliding away, near layers move further than far ones")
+		var further := false
+		for i in 30:
+			await process_frame
+			further = further or backdrop._layers[4].position.x - near_spot.x > backdrop._layers[0].position.x - far_spot.x + 4.0
+		check(further, "sliding away, near layers move further than far ones")
 		await _wait(50)
 		check(backdrop.visible and backdrop.modulate.a > 0.99 and main._backdrop == backdrop, "and it stays, the same one, on the other screens")
 		var hilltop: Control = backdrop._layers[4]
@@ -1366,7 +1563,7 @@ func _run() -> void:
 		app.go("focus")
 		await _wait(50)
 		check(backdrop.visible and backdrop.modulate.a > 0.99, "back on the focus screen it's there")
-		app.set_setting("debug_hour", -1.0)
+		await _set_hour(-1.0)
 		await _wait(5)
 
 	# Dark mode follows the time of day (the debug bar's time slider moves
@@ -1379,7 +1576,7 @@ func _run() -> void:
 	check(_find(focus_pane, func(n): return n is Button and (n.text in ["Classic", "Glass", "Pixel", "Storybook", "Auto", "Light", "Dark"])) == null,
 		"the debug bar has no style or theme pickers")
 	app.state.settings["debug_theme"] = "auto"
-	app.set_setting("debug_hour", 23.0)
+	await _set_hour(23.0)
 	await _wait(60)
 	check(_class("res://ui/ui.gd").dark, "late at night switches to dark mode")
 	check(focus_pane._orb == orb_before, "the orb carries on through the switch")
@@ -1400,13 +1597,13 @@ func _run() -> void:
 	app.go("focus")
 	await _wait(50)
 	app.set_setting("debug_theme", "auto")
-	app.set_setting("debug_hour", 23.0)
+	await _set_hour(23.0)
 	await _wait(60)
 	check(_class("res://ui/ui.gd").dark, "Auto is dark at night")
-	app.set_setting("debug_hour", 12.0)
+	await _set_hour(12.0)
 	await _wait(60)
 	check(not _class("res://ui/ui.gd").dark, "and light by day")
-	app.set_setting("debug_hour", -1.0)
+	await _set_hour(-1.0)
 	app.set_setting("debug_theme", "light")
 	await _wait(60)
 	# No tooltips anywhere: every pane has been built by now.
@@ -1432,7 +1629,7 @@ func _holidays(main: Node) -> void:
 	var backdrop: Control = main._backdrop
 	app.state.profile["dob"] = "2001-06-14"
 	app.state.profile.erase("holiday_gifts")
-	app.set_setting("debug_hour", 12.0)
+	await _set_hour(12.0)
 	for id in ["halloween", "christmas", "new_year", "easter", "birthday"]:
 		var had: int = app.state.gift_count(str(_content().holiday(id).get("gift", "")))
 		app.set_setting("debug_holiday", id)
@@ -1516,7 +1713,6 @@ func _holidays(main: Node) -> void:
 		look["cosmetics"].merge(outfit, true)
 		var me: Node2D = _class("res://ui/components/character_view.gd").new()
 		me.look = look
-		me.holding_lead = false
 		me.position = Vector2(at, main.size.y * 0.9)
 		cast.add_child(me)
 		at += main.size.x / 5.4
@@ -1526,7 +1722,7 @@ func _holidays(main: Node) -> void:
 	# Your birthday's pet: locked until you've focused half an hour on it.
 	check(not app.unlock_progress("animal", "birthday_cake")["done"], "the birthday cake is locked to start with")
 	app.set_setting("debug_holiday", "none")
-	app.set_setting("debug_hour", -1.0)
+	await _set_hour(-1.0)
 	await _wait(30)
 	check(backdrop._dressed == "" and main._decor_layer.get_child_count() == 0, "an ordinary day again")
 
@@ -1538,7 +1734,11 @@ func _art_check(main: Node) -> void:
 	var view: Node2D = view_class.new()
 	view.animal_id = "dog1"
 	root.add_child(view)
-	check(not view.has_art() and view_class.rig_path("dog1") == "", "no art yet means the placeholder")
+	# Every animal has its pixel art; a puppet of separate limbs still drops in.
+	var cast: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals.json")) as Dictionary)["animals"]
+	var missing := cast.filter(func(a): return view_class.rig_path(a["id"]) == "")
+	check(missing.is_empty(), "every animal has art (%s)" % ", ".join(missing.map(func(a): return a["id"])))
+	await _wait(2)
 	var placeholder_mouth: Vector2 = view.mouth()
 	view.set_rig(rig)
 	view.colours = [Color("#112233"), Color("#445566"), Color("#778899")] as Array[Color]
@@ -1557,7 +1757,7 @@ func _art_check(main: Node) -> void:
 	view.held_gift = "dog_common"
 	view.submerged = 10.0
 	await _wait(5)
-	check(view.mouth() != placeholder_mouth and view.neck() != Vector2.ZERO, "the lead and the gift use the rig's markers")
+	check(view.mouth() != placeholder_mouth and view.neck() != Vector2.ZERO, "the gift uses the rig's markers")
 	view.free()
 	# The character: a rig dressed with each worn item's pieces.
 	var char_class := _class("res://ui/components/character_view.gd")
@@ -1575,7 +1775,7 @@ func _art_check(main: Node) -> void:
 	character.walking = true
 	await _wait(20)
 	check(character._player.current_animation == "walk", "walking plays the walk animation")
-	check(character.hand != Vector2(22, -78) and character.hand.length() > 10.0, "the lead clips on at the Hand marker (%s)" % character.hand)
+	check(character.hand != Vector2(22, -78) and character.hand.length() > 10.0, "the hand follows the Hand marker (%s)" % character.hand)
 	character.sad = 1.0
 	await _wait(5)
 	check(character._dressing.size() == 4, "sad keeps the same pieces when there is no sad art")
@@ -1639,7 +1839,7 @@ func _scenery_gallery(main: Node) -> void:
 				scenery.scroll = scroll
 				await process_frame
 		scenery.weather = "rainy"
-		var dry: bool = b["id"] in ["desert", "moon"]
+		var dry: bool = b["id"] in ["desert", "ocean", "moon"]
 		check((scenery.weather_kind() == "sunny") == dry, "%s: rain shows as %s" % [b["id"], scenery.weather_kind()])
 		if b["id"] == "tundra":
 			check(scenery.weather_kind() == "snowy", "rain falls as snow in the tundra")
@@ -1686,12 +1886,11 @@ func _fill_sample_data() -> void:
 	var content := _content()
 	app.state = GameState.new()
 	app.state.profile["username"] = "Joe"
-	app.state.profile["institution"] = "University of Leeds"
 	app.state.profile["created_unix"] = app.now() - 40 * 86400
 	app.state.profile["cosmetics"]["hat"] = "bird_epic"
 	app.state.profile["cosmetics"]["face"] = "face_glasses"
 	var now: int = app.now()
-	var animals := ["dog1", "cat1", "snail", "bird", "bear", "rabbit"]
+	var animals := ["dog1", "cat", "snail", "bird", "bear", "rabbit"]
 	var places := ["lake", "forest", "lake", "beach", "farm", "lake"]
 	var names := ["Dissertation", "Spanish", "Portfolio", "Statistics", "Guitar", "Reading"]
 	var pet_names := ["Biscuit", "Mochi", "Snail", "Pip", "Bruno", "Rabbit"]
@@ -1738,7 +1937,6 @@ func _fill_sample_data() -> void:
 	app.state.inventory["bird_epic"] = 1
 	app.state.place_on_shelf("dog_common", 0)
 	app.state.place_on_shelf("bird_epic", 2)
-	app.friends = _class("res://core/friends.gd").sample()
 	app.state_changed.emit()
 
 
@@ -1748,7 +1946,7 @@ func _fill_sample_data() -> void:
 func _stats_periods(main: Node) -> void:
 	var app := _app()
 	var modal_class := _class("res://ui/modal.gd")
-	var stats_pane: Control = main._panes[Vector2i(0, 1)]
+	var stats_pane: Control = main._panes[Vector2i(1, 0)]
 	var tabs: Dictionary = stats_pane._tabs
 	check(tabs.size() == 3 and tabs["week"].text == "Week", "Week · Month · Year tabs")
 	check(stats_pane._chart_title.text == "This week", "this week first")
@@ -1801,108 +1999,51 @@ func _stats_periods(main: Node) -> void:
 	await _wait(30)
 
 
-## Stats fits the screen, with the friends leaderboard under the chart;
-## "See full" lists everyone, and tapping a friend opens their profile.
-func _stats_and_friends(main: Node) -> void:
+## Stats fits the screen: the streak, the chart, and the strip of names.
+func _stats_fits(main: Node) -> void:
 	var app := _app()
 	var modal_class := _class("res://ui/modal.gd")
-	var stats_pane: Control = main._panes[Vector2i(0, 1)]
+	var stats_pane: Control = main._panes[Vector2i(1, 0)]
 	check(stats_pane.scroll == null, "stats doesn't scroll as a page")
 	var streak: Label = _find(stats_pane, func(n): return n is Label and n.text.ends_with(" days"))
 	check(streak != null and _find(stats_pane, func(n): return n is Label and n.text == "streak") == null, "the streak just says how many days")
+	if streak:
+		var streak_text := streak.text
+		streak.get_parent().get_meta("press").tapped.emit()
+		await _wait(20)
+		check(streak.text.begins_with("Best "), "tapping the streak shows your best (%s)" % streak.text)
+		await _shot("stats_best_streak")
+		streak.get_parent().get_meta("press").tapped.emit()
+		await _wait(20)
+		check(streak.text == streak_text, "and tapping again goes back")
+	var was_title: String = stats_pane._chart_title.text
+	stats_pane._earlier.pressed.emit()
+	await _wait(20)
+	check(stats_pane._chart_title.text != was_title and not stats_pane._later.disabled, "the back arrow steps to the period before")
+	stats_pane._later.pressed.emit()
+	await _wait(20)
+	check(stats_pane._chart_title.text == was_title and stats_pane._later.disabled, "and forward comes back to now, then stops")
 	var chips: Array = _all(stats_pane._legend, func(n): return n is Button)
 	check(chips.size() > 1 and chips.all(func(b): return b.text.split("  ")[0].length() <= 13), "project names in the strip are cut to 10 letters")
 	check(chips.any(func(b): return b.text.begins_with("Dissertati...")), "a long name ends in ...")
 	check(stats_pane._legend.get_parent().get_parent() is ScrollContainer, "the projects scroll sideways")
-	var board: Control = _find(stats_pane, func(n): return _is(n, "leaderboard.gd"))
-	check(board != null and board.rows.size() == app.friends.size() + 1, "the leaderboard has you and every friend")
-	if board == null:
-		return
+	var strip_rect: Rect2 = stats_pane._legend.get_parent().get_parent().get_global_rect()
+	check(chips.all(func(b): return b.get_global_rect().end.y + _class("res://ui/ui.gd").DEPTH <= strip_rect.end.y + 0.5),
+		"the chips' chunky edges aren't cut off at the bottom")
+	# The friends leaderboard is parked until online accounts arrive: the
+	# chart has the screen to itself.
+	check(_find(stats_pane, func(n): return n is Label and n.text.contains("riend")) == null, "no friends on stats")
 	if main.size.y >= 590:
-		check(_clear_of_shell(board.get_global_rect()) and board.get_global_rect().end.y <= main.size.y,
-			"the leaderboard fits, clear of the map and the arrows")
-		check(stats_pane._chart.size.y >= 100.0, "the chart keeps room to read")
-		var board_rect: Rect2 = board.get_global_rect()
-		var seen_me := func(n): return n is Control and n.has_meta("press") and n.accessibility_name == "Your profile" and n.is_visible_in_tree() and board_rect.encloses(n.get_global_rect())
-		check(_all(board, seen_me).size() == 1, "your row always shows on the leaderboard card")
-	check(_find(board, func(n): return n is TextureRect and n.texture == _class("res://ui/icons.gd").texture("trophy", 22, _class("res://ui/ui.gd").ACCENT)) != null, "a trophy by the heading")
-	var full: Button = _find(board, func(n): return n is Button and n.text == "See full")
-	check(full != null, "a See full button")
-	if full:
-		await _tap_control(full, main)
-	check(modal_class.is_open() and _find(modal_class.top(), func(n): return n is Label and n.text == "Friend leaderboard") != null, "See full opens the whole leaderboard")
-	if modal_class.is_open():
-		check(_all(modal_class.top().body, func(n): return n.has_meta("press")).size() == app.friends.size() + 1, "everyone is in it")
-		await _shot("leaderboard_full")
-		_close_modal()
-		await _wait(20)
-
-	# Tapping a friend's name opens their profile, over everything.
-	var friend_row: Control = _find(board, func(n): return n.has_meta("press") and n.accessibility_name == "Mei's profile")
-	check(friend_row != null, "friends' names can be tapped")
-	if friend_row:
-		await _tap_control(friend_row, main)
-	var popup: Node = modal_class.top() if modal_class.is_open() else null
-	check(popup != null and _find(popup, func(n): return n is Label and n.text == "Mei") != null, "it opens their profile")
-	if popup:
-		check(_find(popup, func(n): return n is Label and n.text.contains("University")) == null, "never where they study")
-		var medal := func(n): return n is VBoxContainer and n.get("info") is Dictionary
-		var shown := _all(popup, medal)
-		var mei: Dictionary = app.friends.filter(func(f): return f["name"] == "Mei")[0]
-		var ach := _class("res://core/achievements.gd")
-		var mei_rows: Array = ach.progress(ach.list(_content().achievements, _content().tables, _content().gifts), int(mei["focused_seconds"]), mei["gifts"], _content().gifts)
-		check(shown.size() == mei_rows.filter(func(r): return r["earned"]).size() and shown.all(func(n): return n.info["earned"]), "and only the achievements they've earned")
-		check(_find(popup, func(n): return n is Label and n.text == "See all") == null, "with no See all")
-		await _shot("friend_profile")
-		var tile: Control = _find(popup, func(n): return _is(n, "gift_tile.gd"))
-		check(tile != null and tile.tappable, "their shelf gifts can be tapped")
-		if tile:
-			await _tap_control(tile, main)
-			var details: Node = modal_class.top()
-			check(details != popup and _find(details, func(n): return n is Label and n.text.begins_with("You have")) == null
-				and _find(details, func(n): return n is Button and n.text.begins_with("Trade")) == null, "their gift shows without a count or trade-in")
-			await _shot("friend_gift")
-			_close_modal()
-			await _wait(20)
-		_close_modal()
-		await _wait(20)
-
-	# Someone who's earned every achievement: more than fit, so they scroll
-	# sideways inside their card.
-	var champion: Dictionary = app.friends[0].duplicate()
-	champion["name"] = "Champion"
-	champion["focused_seconds"] = 100000 * 3600
-	champion["gifts"] = _content().gifts.map(func(g): return g["id"])
-	_class("res://ui/components/friend_profile.gd").open(champion)
-	await _wait(25)
-	var strip: ScrollContainer = _find(modal_class.top().body, func(n): return n is ScrollContainer)
-	check(strip != null and strip.get_h_scroll_bar().visible, "lots of achievements scroll sideways")
-	if strip:
-		var first: Control = _find(strip, func(n): return n is VBoxContainer and n.get("info") is Dictionary)
-		check(first != null and strip.get_global_rect().encloses(first.get_global_rect()), "the first medal shows whole")
-		await _shot("friend_profile_many")
-		strip.scroll_horizontal = 10000
-		await _wait(10)
-		check(strip.scroll_horizontal > 0, "and scroll to the rest")
-		await _shot("friend_profile_many_scrolled")
-	_close_modal()
-	await _wait(20)
-
-	# Tapping yourself goes to your profile.
-	var me_row: Control = _find(board, func(n): return n.has_meta("press") and n.accessibility_name == "Your profile")
-	if me_row:
-		await _tap_control(me_row, main)
-		await _wait(20)
-	check(main._at == main.PANES["profile"][0] and not modal_class.is_open(), "tapping yourself goes to your profile")
-	app.go("stats")
-	await _wait(50)
+		var card: Control = stats_pane._chart.get_parent().get_parent()
+		check(_clear_of_shell(card.get_global_rect()) and card.get_global_rect().end.y <= main.size.y,
+			"the chart fits, clear of the map and the arrows")
+		check(stats_pane._chart.size.y >= 220.0, "the chart takes the room the leaderboard had (%d)" % stats_pane._chart.size.y)
 
 
 ## Settings ends in a red Log out, which puts up the create account screen
 ## over everything: nothing can leave it. "I have an account" lists the
-## accounts on this device. Create, once both boxes are filled in, makes a
-## new account with no friends and goes to the focus screen; its
-## leaderboard is empty. Then log out, delete the new one from the list,
+## accounts on this device. Create, once there's a name (a birthday is
+## optional), makes a new account and goes to the focus screen. Then log out, delete the new one from the list,
 ## and log back into the first, as it was left.
 func _accounts(main: Node) -> void:
 	var app := _app()
@@ -1932,8 +2073,10 @@ func _accounts(main: Node) -> void:
 	var create: Button = _find(screen, func(n): return n is Button and n.text == "Create")
 	var have: Button = _find(screen, func(n): return n is Button and n.text == "I have an account")
 	var boxes: Array = _all(screen, func(n): return n is LineEdit)
-	check(boxes.size() == 5, "it asks for a name, where you study and a date of birth")
-	check(create != null and create.disabled, "Create waits for them")
+	check(boxes.size() == 4, "it asks for a name and a birthday, nothing else")
+	check(_find(screen, func(n): return n is Label and n.text.to_lower().contains("study")) == null, "never where you study")
+	check(_find(screen, func(n): return n is Label and n.text == "Optional") != null, "the birthday says it's optional")
+	check(create != null and create.disabled, "Create waits for a name")
 	var agree: Button = _find(screen, func(n): return n is Button and n.toggle_mode)
 	check(agree != null and not agree.button_pressed, "with a box to agree to the policy and terms, not ticked")
 	var links: Array = _all(screen, func(n): return n is Button and n.text in ["Privacy Policy", "Terms of Service"])
@@ -1952,15 +2095,14 @@ func _accounts(main: Node) -> void:
 	await _wait(40)
 	check(main._backdrop == null or main._backdrop.look_down > 0.99, "the view looks down at the ground behind it")
 	await _shot("create_account")
-	# Keyboard only: Tab goes down the form, round and round.
+	# Keyboard: Tab goes down the boxes, round and round (buttons never
+	# take focus, so a tap leaves no ring behind).
 	(boxes[0] as LineEdit).grab_focus()
 	await _key(KEY_TAB)
-	check(main.get_viewport().gui_get_focus_owner() == boxes[1], "Tab goes from the name to where you study")
-	for i in 4:
+	check(main.get_viewport().gui_get_focus_owner() == boxes[1], "Tab goes from the name to the birthday")
+	for i in 6:
 		await _key(KEY_TAB)
-	check(main.get_viewport().gui_get_focus_owner() == agree, "then the date of birth and the box (%s)" % main.get_viewport().gui_get_focus_owner())
-	await _key(KEY_TAB)
-	check(main.get_viewport().gui_get_focus_owner() == links[0], "then the Privacy Policy")
+		check(main.get_viewport().gui_get_focus_owner() is LineEdit, "Tab keeps to the boxes: buttons never take focus (%s)" % main.get_viewport().gui_get_focus_owner())
 	main.get_viewport().gui_release_focus()
 	await _key(KEY_DOWN)
 	await _wait(40)
@@ -1981,40 +2123,67 @@ func _accounts(main: Node) -> void:
 		modal_class.close_all()
 		await _wait(20)
 
-	if boxes.size() == 5:
-		var type := func(i: int, t: String):
+	if boxes.size() == 4:
+		var keyboard: Node = main._keyboard
+		var focus := func(): return main.get_viewport().gui_get_focus_owner()
+		var typing := func(i: int, t: String):
+			# As if typed: focus, then each change.
+			(boxes[i] as LineEdit).grab_focus()
 			(boxes[i] as LineEdit).text = t
+			(boxes[i] as LineEdit).caret_column = t.length()
 			(boxes[i] as LineEdit).text_changed.emit(t)
-		type.call(0, "Sam")
+		# On a phone, typing shows Done over the keyboard.
+		keyboard.force = true
+		typing.call(0, "Sam")
 		await _wait(5)
+		check(keyboard._bar.visible and keyboard._done.text == "Done", "typing shows a Done bar over the keyboard")
 		check(create.disabled, "a name alone isn't enough")
-		type.call(1, "University of York")
-		type.call(2, "31")
-		type.call(3, "02")
-		type.call(4, "2012")
+		await _shot("create_account_keyboard")
+		keyboard._done.pressed.emit()
 		await _wait(5)
-		check(create.disabled and _find(screen, func(n): return n is Label and n.text == "That date doesn't look right." and n.is_visible_in_tree()) != null, "a date that can't be right says so")
-		type.call(2, "14")
-		type.call(3, "03")
+		check(focus.call() == null and not keyboard._bar.visible, "Done puts the keyboard away")
+		# Return after the name puts it away too.
+		typing.call(0, "Sam")
+		(boxes[0] as LineEdit).text_submitted.emit("Sam")
 		await _wait(5)
-		check(create.disabled, "nor without agreeing")
+		check(focus.call() == null, "so does Return after the name")
+		# Full boxes move on, and a full year puts the keyboard away.
+		typing.call(1, "31")
+		await _wait(2)
+		check(focus.call() == boxes[2], "a full day moves on to the month")
+		typing.call(2, "02")
+		await _wait(2)
+		check(focus.call() == boxes[3], "a full month moves on to the year")
+		typing.call(3, "2012")
+		await _wait(5)
+		check(focus.call() == null and not keyboard._bar.visible, "the fourth digit of the year puts the keyboard away")
+		check(create.disabled and _find(screen, func(n): return n is Label and n.text.begins_with("That date doesn't look right.") and n.is_visible_in_tree()) != null, "a date that can't be right says so")
+		typing.call(1, "14")
+		typing.call(2, "03")
+		main.get_viewport().gui_release_focus()
+		await _wait(5)
+		check(create.disabled and not _find(screen, func(n): return n is Label and n.text.begins_with("That date")).is_visible_in_tree(), "fixed, it stops saying so; still waiting to agree")
+		# A half-typed birthday has to be finished or cleared.
+		typing.call(1, "")
+		typing.call(2, "")
+		main.get_viewport().gui_release_focus()
 		agree.button_pressed = true
 		await _wait(5)
+		check(create.disabled, "half a birthday isn't enough")
+		typing.call(3, "")
+		main.get_viewport().gui_release_focus()
+		await _wait(5)
+		check(not create.disabled, "but no birthday at all is fine")
+		typing.call(1, "14")
+		typing.call(2, "03")
+		typing.call(3, "2012")
+		await _wait(5)
 		check(not create.disabled, "then it's ready")
+		keyboard.force = false
 		await _shot("create_account_ready")
 		await _tap_control(create, main)
-		await _wait(40)
-		var parent: Node = modal_class.top()
-		check(parent != null and _find(parent.body, func(n): return n is Label and n.text == "Ask a parent or guardian") != null and app.needs_account(), "under 18, a parent or guardian is asked first")
-		if parent:
-			check(_find(parent, func(n): return n is Button and n.accessibility_name == "Close") == null, "with no way to close it")
-			await _key(KEY_ESCAPE)
-			await _wait(20)
-			check(modal_class.top() == parent, "not even Esc")
-			await _shot("create_account_parent")
-			var approve: Button = _find(parent.body, func(n): return n is Button and n.text == "Approve")
-			await _tap_control(approve, main)
-			await _wait(60)
+		await _wait(60)
+		check(not modal_class.is_open(), "no one is asked to approve it")
 	var new_slot: String = app.slot
 	check(new_slot != home_slot and not app.needs_account(), "Create makes a new account")
 	# Arriving home: while the view tilts up only the debug switches show;
@@ -2026,7 +2195,9 @@ func _accounts(main: Node) -> void:
 	check(main._minimap.modulate.a < 0.05 and main._arriving, "and so do the map and the arrows")
 	check(home_pane._debug == null or home_pane._debug.is_visible_in_tree(), "but the debug switches are there")
 	if main._backdrop:
-		check(main._backdrop.look_down > 0.0 and main._backdrop.look_down < 1.0, "and the view tilts up to the sky (%.2f)" % main._backdrop.look_down)
+		# (Under slow software rendering the tilt can be over by now, so
+		# this only checks it has left the hilltop.)
+		check(main._backdrop.look_down < 1.0, "and the view tilts up to the sky (%.2f)" % main._backdrop.look_down)
 		await _wait(100)
 		check(main._backdrop.look_down < 0.01, "all the way")
 	for i in 60:
@@ -2034,12 +2205,12 @@ func _accounts(main: Node) -> void:
 			break
 		await _wait(3)
 	check(home_pane._orb.scale.x > 0.99 and main._minimap.modulate.a < 0.05, "the orb grows in once the view's up")
-	for i in 120:
+	for i in 300:
 		if home_pane._greeting.modulate.a > 0.3:
 			break
 		await process_frame
 	check(home_pane._greeting.modulate.a > 0.3 and home_pane._hint.modulate.a < 0.05,
-		"then the greeting drops in, before Tap to focus (stage %d)" % home_pane._intro_stage)
+		"then the greeting drops in, before Tap to focus (stage %d, popup %s)" % [home_pane._intro_stage, _class("res://ui/modal.gd").top()])
 	await _shot("arriving_greeting")
 	check(home_pane._greeting.text.contains("Sam") or not home_pane._greeting.text.contains("{"), "greeting you by your new name")
 	for i in 120:
@@ -2050,32 +2221,28 @@ func _accounts(main: Node) -> void:
 	await _wait(50)
 	check(main._minimap.modulate.a > 0.99 and home_pane._home.modulate.a > 0.99, "and last the map and the home icon")
 	# With no pets and no projects there's only up and down.
-	check(not main._can_go(Vector2i(-1, 0)) and not main._can_go(Vector2i(1, 0)) and main._can_go(Vector2i(0, 1)), "no pets or projects: only up and down")
-	check(main._minimap.cells.size() == 3 and not main._minimap.cells.has(Vector2i(1, 0)), "the map shows just those")
-	check(main._minimap.size.x < main._minimap.size.y * 0.6, "in a map one tile wide")
-	await _key(KEY_RIGHT)
+	check(not main._can_go(Vector2i(-1, 0)) and not main._can_go(Vector2i(0, 1)) and main._can_go(Vector2i(1, 0)) and main._can_go(Vector2i(0, -1)), "no pets or projects: only profile and stats")
+	check(main._minimap.cells.size() == 3 and not main._minimap.cells.has(Vector2i(0, 1)), "the map shows just those")
+	await _key(KEY_LEFT)
 	await _wait(30)
-	check(main._at == Vector2i.ZERO, "and the arrow keys can't go sideways")
+	check(main._at == Vector2i.ZERO, "and the arrow keys can't reach gifts")
+	await _key(KEY_DOWN)
+	await _wait(30)
+	check(main._at == Vector2i.ZERO, "or projects")
 	await _shot("arriving_home")
-	check(app.state.profile["username"] == "Sam" and app.state.profile["institution"] == "University of York", "with that name and place")
-	check(app.state.profile["dob"] == "2012-03-14" and app.state.profile["agreed_unix"] > 0, "and date of birth, and when they agreed")
+	check(app.state.profile["username"] == "Sam" and not app.state.profile.has("institution"), "with that name")
+	check(app.state.profile["dob"] == "2012-03-14" and app.state.profile["agreed_unix"] > 0, "and birthday, and when they agreed")
 	check(main._at == Vector2i.ZERO and main._account == null, "and goes to the focus screen")
-	check(app.friends.is_empty(), "a new account has no friends")
 	check(app.state.projects.is_empty() and app.state.days.is_empty() and app.state.inventory.is_empty(), "and nothing else either")
 	check(app.state.settings.get("location") == "off", "it keeps your settings")
 	await _shot("account_new")
 
 	app.go("stats")
 	await _wait(50)
-	var board: Control = _find(main._panes[Vector2i(0, 1)], func(n): return _is(n, "leaderboard.gd"))
-	check(board != null and board.rows.is_empty(), "with no friends the leaderboard is empty")
-	if board:
-		check(_find(board, func(n): return n is Label and n.text == "No friends yet!" and n.is_visible_in_tree()) != null, "and says so")
-		check(_find(board, func(n): return n.has_meta("press")) == null and _find(board, func(n): return n is Button) == null, "not even your own row")
-		var stats_pane: Control = main._panes[Vector2i(0, 1)]
-		check(stats_pane._periods.is_empty() and _find(stats_pane, func(n): return n is Button and _find(n, func(l): return l is Label and l.text == "This week") != null) == null,
-			"with only this week there are no weeks to pick between")
-	await _shot("leaderboard_empty")
+	var stats_pane: Control = main._panes[Vector2i(1, 0)]
+	check(stats_pane._earlier.disabled and stats_pane._later.disabled,
+		"with only this week there are no weeks to step between")
+	await _shot("stats_new_account")
 
 	# Log out, delete Sam, and log back in as Joe.
 	app.log_out()
@@ -2107,9 +2274,6 @@ func _accounts(main: Node) -> void:
 			await _wait(6)
 	check(app.slot == home_slot and app.state.profile["username"] == "Joe" and not app.needs_account() and not modal_class.is_open(), "tapping its card logs back in")
 	check(main._at == Vector2i.ZERO and main._account == null and not app.state.projects.is_empty(), "on the focus screen, as it was left")
-	# Debug builds only give the first slot sample friends; the rest of the
-	# run wants them whichever slot it's in.
-	app.friends = _class("res://core/friends.gd").sample()
 	app.state_changed.emit()
 
 
@@ -2165,7 +2329,11 @@ func _vision_and_data(main: Node) -> void:
 	await settings.scroll_to(data)
 	await _wait(20)
 	await _tap_control(data, main)
-	await _wait(25)
+	for i in 12:
+		await _wait(5)
+		if modal_class.top() != settings:
+			break
+	await _wait(10)
 	var popup: Node = modal_class.top()
 	check(popup != settings and _find(popup.header, func(n): return n is Label and n.text == "Your data") != null, "Data opens what's kept about you")
 	if popup != settings:
@@ -2435,6 +2603,14 @@ func _tap_menu(dropdown: Node, text: String) -> void:
 		return
 	var at := b.get_global_rect().get_center()
 	await _drag(at, at, 1)
+
+
+## Sets the debug clock, then waits while the sky and the orb ease over to
+## it (Motion.catch_up: 0.1s an hour, half a day at most).
+func _set_hour(hour: float) -> void:
+	_app().set_setting("debug_hour", hour)
+	await create_timer(1.3).timeout
+	await process_frame
 
 
 func _wait(frames: int) -> void:

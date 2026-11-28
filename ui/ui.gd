@@ -251,9 +251,19 @@ static func with_shadow(b: StyleBoxFlat, strength: float = 1.0) -> StyleBoxFlat:
 	return b
 
 
-## Styleboxes for every button state from one fill colour.
-static func button_styles(fill: Color, radius: int, shadow: bool = false) -> Dictionary:
+## How far a button stands up off the page: its chunky edge underneath,
+## in a deeper shade of its fill. Pressing it pushes it down onto the page.
+const DEPTH := 4
+
+
+## Styleboxes for every button state from one fill colour. A filled button
+## stands on a chunky edge (DEPTH) in a deeper shade of itself; under the
+## pointer it shades a little, and pressed it sinks down onto that edge (the
+## edge disappears). The edge is what stands it off the page or the
+## scenery.
+static func button_styles(fill: Color, radius: int) -> Dictionary:
 	var out := {}
+	var raised := fill.a > 0.0
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var shade := fill
 		match state:
@@ -262,26 +272,56 @@ static func button_styles(fill: Color, radius: int, shadow: bool = false) -> Dic
 			"pressed", "hover_pressed":
 				shade = _shift(fill, 0.12)
 			"disabled":
-				shade = Color(fill, fill.a * 0.45)
+				# Solid, so the edge under it doesn't show through as a slab.
+				shade = fill.lerp(Color(BG, fill.a), 0.55) if fill.a >= 1.0 else Color(fill, fill.a * 0.45)
 		var sb := box(shade, Color.TRANSPARENT, radius)
 		if state == "focus":
-			sb = focus_ring(radius)
-		else:
-			if shadow and state != "disabled":
-				with_shadow(sb, 0.8)
+			sb = no_focus()
+		elif raised and state in ["pressed", "hover_pressed"]:
+			press_down(sb)
+		elif raised:
+			lift(sb, fill, state == "disabled")
 		out[state] = sb
 	return out
 
 
-## The green ring round whatever the keyboard is on (Tab moves it). It
-## only shows when you got there with keys, not with a tap or a click.
-static func focus_ring(radius: int) -> StyleBoxFlat:
-	var sb := box(Color.TRANSPARENT, ACCENT, radius)
+## The deeper shade of `fill` a raised button's edge is drawn in.
+static func depth_colour(fill: Color) -> Color:
+	if is_surface(fill):
+		return Color(EDGE.darkened(0.12), 1.0)
+	return Color(fill.darkened(0.28 if fill.get_luminance() > 0.25 else 0.4), 1.0)
+
+
+## Gives `sb` its chunky edge underneath, in a deeper shade of `fill`.
+static func lift(sb: StyleBoxFlat, fill: Color, faded: bool = false) -> StyleBoxFlat:
+	var c := depth_colour(fill)
+	# A stacked hard shadow: the button's own shape, DEPTH lower.
+	if faded:
+		c = c.lerp(BG, 0.55)
+	sb.shadow_color = Color(c, c.a * fill.a)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, DEPTH)
+	return sb
+
+
+## `sb` pushed down onto its edge: no edge, and the box and its words
+## DEPTH lower.
+static func press_down(sb: StyleBoxFlat) -> StyleBoxFlat:
+	sb.shadow_size = 0
+	sb.shadow_color = Color.TRANSPARENT
+	sb.expand_margin_top = -DEPTH
+	sb.expand_margin_bottom = DEPTH
+	sb.content_margin_top += DEPTH
+	sb.content_margin_bottom -= DEPTH
+	return sb
+
+
+## A button's focus look: nothing at all. Buttons never show a ring or a
+## shade for having been tapped (and Cursor stops them taking focus).
+## Still a StyleBoxFlat, so code restyling every state can treat it alike.
+static func no_focus() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
-	sb.expand_margin_left = 3
-	sb.expand_margin_right = 3
-	sb.expand_margin_top = 3
-	sb.expand_margin_bottom = 3
 	return sb
 
 
@@ -293,8 +333,8 @@ static func _shift(c: Color, amount: float) -> Color:
 
 
 ## Applies one fill and text colour to every state of a button.
-static func style_button(b: Button, fill: Color, ink: Color, radius: int = 16, shadow: bool = false) -> Button:
-	var styles := button_styles(fill, radius, shadow)
+static func style_button(b: Button, fill: Color, ink: Color, radius: int = 16) -> Button:
+	var styles := button_styles(fill, radius)
 	for state in styles:
 		b.add_theme_stylebox_override(state, styles[state])
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
@@ -306,7 +346,44 @@ static func style_button(b: Button, fill: Color, ink: Color, radius: int = 16, s
 	b.add_theme_color_override("icon_hover_pressed_color", ink)
 	b.add_theme_color_override("icon_focus_color", ink)
 	b.add_theme_color_override("icon_disabled_color", Color(ink, 0.45))
+	# Callers often set their own padding after this; once they're done,
+	# the pressed states get theirs again, DEPTH lower, so the words and
+	# icon sink with the box.
+	_settle_press.call_deferred(b)
 	return b
+
+
+## Takes the chunky edge off `b` (and its press-down): for a row inside a
+## menu, where a raised edge would sit on the next row.
+static func flat_button(b: Button) -> Button:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := b.get_theme_stylebox(state) as StyleBoxFlat
+		if sb == null:
+			continue
+		sb.shadow_size = 0
+		sb.shadow_color = Color.TRANSPARENT
+		if sb.expand_margin_bottom == DEPTH:
+			sb.expand_margin_top = 0
+			sb.expand_margin_bottom = 0
+			sb.content_margin_top -= DEPTH
+			sb.content_margin_bottom += DEPTH
+	return b
+
+
+static func _settle_press(target: Variant) -> void:
+	# (Untyped: it may have been freed by the time this runs.)
+	if not is_instance_valid(target):
+		return
+	var b := target as Button
+	var normal := b.get_theme_stylebox("normal") as StyleBoxFlat
+	if normal == null:
+		return
+	for state in ["pressed", "hover_pressed"]:
+		var sb := b.get_theme_stylebox(state) as StyleBoxFlat
+		if sb == null or sb == normal or sb.expand_margin_bottom != DEPTH:
+			continue
+		sb.content_margin_top = maxf(normal.content_margin_top, 0.0) + DEPTH
+		sb.content_margin_bottom = maxf(normal.content_margin_bottom, 0.0) - DEPTH
 
 
 static func is_wide(c: Control) -> bool:
@@ -470,13 +547,15 @@ static func shadow_scroll(content: Control) -> Control:
 ## Keeps `content` (a MarginContainer inside `sc`) clear of `sc`'s scrollbar:
 ## while the bar shows, `gap` more room on its side (the right for a list
 ## that scrolls down, the bottom for a sideways strip), so nothing touches
-## it; none when everything fits.
-static func clear_of_bar(sc: ScrollContainer, content: MarginContainer, gap: int = 10) -> void:
+## it; none when everything fits. `always` is kept clear on that side
+## either way (a strip of chunky buttons needs UI.DEPTH under them for their
+## edge, which the scroll would otherwise cut off).
+static func clear_of_bar(sc: ScrollContainer, content: MarginContainer, gap: int = 10, always: int = 0) -> void:
 	var sideways := sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
 	var bar: ScrollBar = [sc.get_v_scroll_bar(), sc.get_h_scroll_bar()][int(sideways)]
 	var side := "margin_bottom" if sideways else "margin_right"
 	var fit := func():
-		content.add_theme_constant_override(side, gap if bar.visible else 0)
+		content.add_theme_constant_override(side, always + (gap if bar.visible else 0))
 	bar.visibility_changed.connect(fit)
 	fit.call()
 
@@ -499,7 +578,7 @@ static func button(text: String, on_press: Callable, kind: String = "primary") -
 		"success":
 			style_button(b, SUCCESS, ON_COLOUR)
 		"white":
-			style_button(b, SURFACE, INK, 16, true)
+			style_button(b, SURFACE, INK, 16)
 		"ghost":
 			style_button(b, Color.TRANSPARENT, INK)
 		_:
@@ -524,13 +603,12 @@ static func text_link(text: String, on_press: Callable, size: int = 15) -> Butto
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, ACCENT)
 	b.add_theme_font_size_override("font_size", size)
-	b.set_meta("no_grow", true)
 	return b
 
 
 ## A round button holding one icon, like the delete and complete buttons.
 static func round_button(icon: String, tip: String, on_press: Callable, fill: Color = SURFACE,
-		ink: Color = INK, diameter: int = 52, shadow: bool = true) -> Button:
+		ink: Color = INK, diameter: int = 52) -> Button:
 	var b := Button.new()
 	b.accessibility_name = tip
 	b.custom_minimum_size = Vector2(diameter, diameter)
@@ -539,7 +617,7 @@ static func round_button(icon: String, tip: String, on_press: Callable, fill: Co
 	b.icon = Icons.texture(icon, int(diameter * 0.42), Color.WHITE, 2.6)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.expand_icon = false
-	style_button(b, fill, ink, 999, shadow)
+	style_button(b, fill, ink, 999)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var sb: StyleBoxFlat = b.get_theme_stylebox(state)
 		sb.set_content_margin_all(0)
@@ -549,8 +627,8 @@ static func round_button(icon: String, tip: String, on_press: Callable, fill: Co
 
 
 ## An icon with no button round it (the "x" that closes things): just the
-## icon in `ink`, a `diameter` square to hit. It grows on hover like every
-## button, but never shows a fill.
+## icon in `ink`, a `diameter` square to hit. Under the pointer a faint
+## circle of its ink shades in behind it, a little deeper when pressed.
 static func ghost_button(icon: String, tip: String, on_press: Callable, ink: Color = INK,
 		diameter: int = 36, icon_px: int = 22) -> Button:
 	var b := Button.new()
@@ -563,15 +641,23 @@ static func ghost_button(icon: String, tip: String, on_press: Callable, ink: Col
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.expand_icon = false
 	b.mouse_default_cursor_shape = Cursor.HOVER
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+	for state in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	b.add_theme_stylebox_override("focus", focus_ring(999))
-	for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
-		b.add_theme_color_override(state, ink)
-	b.add_theme_color_override("icon_disabled_color", Color(ink, 0.45))
+	b.add_theme_stylebox_override("focus", no_focus())
+	ink_ghost(b, ink)
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
 	return b
+
+
+## Recolours a ghost_button: its icon, and the faint circle under the
+## pointer, in `ink` (for one over scenery that turns dark at dusk).
+static func ink_ghost(b: Button, ink: Color) -> void:
+	for state in ["hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, bar_box(Color(ink, 0.1 if state == "hover" else 0.16), 999))
+	for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		b.add_theme_color_override(state, ink)
+	b.add_theme_color_override("icon_disabled_color", Color(ink, 0.45))
 
 
 ## Round filter/segment pill: ink when selected, soft grey when not.
@@ -688,6 +774,108 @@ static func tag(text: String, fill: Color, colour: Color, size: int = 12) -> Pan
 	return p
 
 
+## Makes `l` (in `row`) take the width its words need, up to whatever the
+## rest of the row leaves, then trim with "...": for a name with tags right
+## after it that mustn't push them off the end. The row needs an expanding
+## spacer after the tags (UI.spacer()): the name and the spacer share the
+## spare room by stretch ratio, the name's being what it needs. Ratios never
+## change the row's minimum width, so a long name can't push the row (and a
+## close button at its end) off the edge of a popup.
+## With `tags` (the tags right after the name), a name too long to fit
+## beside them keeps its whole width instead: the tags move to a line of
+## their own under the row, and the name wraps rather than being cut off.
+static func fit_name(l: Label, row: HBoxContainer, tags: Array = []) -> void:
+	l.custom_minimum_size.x = 0
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_mode(l, false)
+	var state := {"under": null, "busy": false}
+	var fit := func():
+		if not is_instance_valid(l) or state.busy:
+			return
+		var sep := row.get_theme_constant("separation")
+		var room := row.size.x
+		var gap: Control = null
+		var shown := 0
+		for c in row.get_children():
+			if not (c is Control and (c as Control).visible) or c in tags:
+				continue
+			shown += 1
+			if c == l:
+				continue
+			if gap == null and c.get_index() > l.get_index() and (c as Control).size_flags_horizontal & Control.SIZE_EXPAND:
+				gap = c
+			else:
+				room -= (c as Control).get_combined_minimum_size().x
+		room -= sep * maxi(shown - 1, 0)
+		var tag_room := 0.0
+		for t in tags:
+			if is_instance_valid(t) and (t as Control).visible:
+				tag_room += (t as Control).get_combined_minimum_size().x + sep
+		var want := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x + 2.0
+		# Too long to share the line with its tags: they go under it. The
+		# row can be narrow for a moment while it's laid out, so this goes
+		# back if the name fits after all.
+		var under_now: bool = state.under != null
+		var under_wanted := not tags.is_empty() and row.size.x > 0.0 and row.get_parent() != null and want > room - tag_room + 0.5
+		if under_wanted != under_now:
+			state.busy = true
+			_move_tags.call_deferred(l, row, tags, gap, state, under_wanted)
+			return
+		if under_now:
+			return
+		var name_part := clampf(want, 1.0, maxf(room - tag_room, 1.0))
+		l.size_flags_stretch_ratio = name_part
+		if gap:
+			gap.size_flags_stretch_ratio = maxf(room - tag_room - name_part, 0.0001)
+	row.resized.connect(fit)
+	fit.call_deferred()
+
+
+## A name on one line, cut off with "…" if it must be, or wrapping.
+static func _name_mode(l: Label, wrap: bool) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if wrap else TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = not wrap
+
+
+## fit_name()'s way out for a long name: its tags go on a line of their
+## own under `row` and the name wraps instead of being cut off; or, with
+## `under` false, they come back up beside it.
+static func _move_tags(l: Label, row: HBoxContainer, tags: Array, gap: Control, state: Dictionary, under: bool) -> void:
+	state.busy = false
+	if not is_instance_valid(row) or not is_instance_valid(l) or row.get_parent() == null:
+		return
+	if under:
+		var line := hbox(8)
+		row.get_parent().add_child(line)
+		row.get_parent().move_child(line, row.get_index() + 1)
+		for t in tags:
+			if is_instance_valid(t):
+				(t as Node).reparent(line, false)
+		state.under = line
+		_name_mode(l, true)
+		l.size_flags_stretch_ratio = 1.0
+		if is_instance_valid(gap):
+			gap.size_flags_stretch_ratio = 0.0001
+	else:
+		var at := l.get_index() + 1
+		for t in tags:
+			if is_instance_valid(t):
+				(t as Node).reparent(row, false)
+				row.move_child(t, at)
+				at += 1
+		if is_instance_valid(state.under):
+			(state.under as Node).queue_free()
+		state.under = null
+		_name_mode(l, false)
+	row.resized.emit()
+
+
+## The "COSMETIC" tag beside a gift's name when it can be worn.
+static func cosmetic_tag(size: int = 12) -> PanelContainer:
+	return tag(Text.t("gift.cosmetic").to_upper(), ACCENT, ON_ACCENT, size)
+
+
 ## A thin rounded bar filled to `fraction`, e.g. a week against your best.
 static func progress_line(fraction: float, fill: Color = ACCENT, height: int = 4) -> Control:
 	var c := Control.new()
@@ -751,13 +939,25 @@ static func animal_portrait(animal_id: String, colours: Array[Color], box_size: 
 	view.animal_id = animal_id
 	view.colours = colours
 	holder.add_child(view)
-	var place := func():
-		# Big animals (bear, elephant) are drawn larger, so fit by their size too.
-		var s := minf(holder.size.x / 150.0, holder.size.y / 95.0) / float(Content.animal(animal_id).get("size", 1.0))
-		view.scale = Vector2(s, s)
-		view.position = Vector2(holder.size.x * 0.45, holder.size.y * 0.88)
+	# The whole animal in the middle, however tall (giraffe) or long (whale).
+	var place := func(): AnimalView.fit(view, holder.size)
 	holder.resized.connect(place)
 	return frame
+
+
+## A small picture of an animal, the whole of it fitted in a `box_size`
+## box with nothing behind it: the animal a gift comes from, say.
+static func animal_icon(animal_id: String, box_size: Vector2) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = box_size
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.accessibility_name = str(Content.animal(animal_id).get("name", ""))
+	var view := AnimalView.new()
+	view.animal_id = animal_id
+	view.colours = Content.animal_default_colours(animal_id)
+	holder.add_child(view)
+	AnimalView.fit(view, box_size, 1.0)
+	return holder
 
 
 ## A place's icon in white on a tile of its ground colour (a little darker,
@@ -791,7 +991,6 @@ static func character_portrait(look: Dictionary, box_size: Vector2, face_only: b
 	var view := CharacterView.new()
 	view.look = look
 	view.face_only = face_only
-	view.holding_lead = false
 	frame.add_child(view)
 	var place := func():
 		if face_only:

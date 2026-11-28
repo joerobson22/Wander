@@ -12,9 +12,13 @@ extends PanelContainer
 ## knows its size, so it's above the gift from its first frame.
 
 const WIDTH := 260.0
+## Wider for something you can wear, so its name has room beside both tags.
+const WIDTH_WORN := 360.0
 ## The gap between the card and the gift.
 const GAP := 6.0
 const BAR_HEIGHT := 8
+## The animal it comes from, in the bottom right corner.
+const ICON := Vector2(40, 30)
 
 ## The layer over everything that the cards draw on.
 const LAYER := 100
@@ -81,7 +85,7 @@ func _init(id: String) -> void:
 	var sb := UI.with_shadow(UI.box(UI.SURFACE, Color.TRANSPARENT, 18))
 	sb.set_content_margin_all(14)
 	add_theme_stylebox_override("panel", sb)
-	custom_minimum_size.x = WIDTH
+	custom_minimum_size.x = WIDTH_WORN if g.has("slot") else WIDTH
 	var col := UI.vbox(6)
 	add_child(col)
 
@@ -90,6 +94,13 @@ func _init(id: String) -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	if g.has("slot"):
+		# Right after the name, or under it when the name is too long.
+		var worn := UI.cosmetic_tag(11)
+		worn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(worn)
+		head.add_child(UI.spacer())
+		UI.fit_name(title, head, [worn])
 	var tag := UI.tag(Content.rarity_name(rarity).to_upper(), Content.rarity_text_colour(rarity), UI.ON_COLOUR, 11)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(tag)
@@ -99,8 +110,16 @@ func _init(id: String) -> void:
 
 	var cost := Content.trade_cost(rarity)
 	var next := Content.next_rarity(rarity)
+	# The animal it comes from, small in the bottom right corner.
+	var from := Content.table_animal(str(g.get("table", "")))
 	if cost <= 0 or next == "":
-		col.add_child(UI.para(Text.t("gift.no_trade"), 13, UI.INK_FAINT))
+		var last := UI.hbox(10)
+		var none := UI.para(Text.t("gift.no_trade"), 13, UI.INK_FAINT)
+		none.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		last.add_child(none)
+		if from != "":
+			last.add_child(UI.animal_icon(from, ICON))
+		col.add_child(last)
 		return
 	var full := count >= cost
 	var gap := Control.new()
@@ -121,6 +140,8 @@ func _init(id: String) -> void:
 	var tally := UI.label(Text.t("gift.tally", {"have": count, "need": cost}), 13, Content.rarity_text_colour(next) if full else UI.INK_SOFT, false, 800)
 	tally.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(tally)
+	if from != "":
+		foot.add_child(UI.animal_icon(from, ICON))
 	col.add_child(foot)
 
 

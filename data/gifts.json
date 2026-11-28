@@ -1,198 +1,1909 @@
 {
-	"_doc": "One gift per rarity per gift table. Animals point at a table in animals.json ('table'), so animals of a kind share one (every dog brings dog gifts). 'animal' on a table is the one shown for it (on its achievement, say). Epic and legendary gifts are wearable: 'slot' says where and 'style' how the placeholder drawing shows it. 'trade_in' on a rarity is how many of one gift swap for the next rarity up from the same table (legendaries can't be traded). Legendary gifts are placeholders for Joe to rename. A table with 'holiday' belongs to a holiday (data/holidays.json): its pet's table, or 'any' for the 'Holiday' table of presents for opening the app on the day (all legendary, so it breaks the one-per-rarity rule on purpose). Holiday tables don't count towards finding every gift for the Moon. 'icon' shows on a table's achievement when it has no 'animal'.",
+	"_doc": "One common, one rare and one epic gift per table, and two legendaries. Animals point at a table in animals.json ('table'), so animals of a kind share one (every dog brings dog gifts). 'animal' on a table is the one shown for it (on its achievement, say). Only legendary gifts are wearable (cosmetics): 'slot' says where, 'style' how the placeholder drawing shows it and 'colour' its colour (else the rarity's gold) and an optional 'pattern' over it ('stripes', 'spots' or 'patches'). Optional extras for the placeholder drawing: 'emblem' (a small picture on a top: leaf, tree, snowflake, lilypad, elephant, oasis, feather_gold, feather_colour or mountain), 'trim' (a second colour on a top's edges), 'detail' (a hat, glove or walking stick's own look: paw, plain_back, claw, spike, gem, vines, bear, bamboo or giraffe), 'accent' (the colour of that detail) and 'gems' false (no jewels on a crown). The wearable slots each have about the same number of cosmetics (at most one apart) (hat, neckwear, top, gloves, walking stick, shoes). 'trade_in' on a rarity is how many of one gift swap for the next rarity up from the same table (legendaries can't be traded). Gifts described as placeholders are for Joe to rename. A table with 'holiday' belongs to a holiday (data/holidays.json): its pet's table, or 'any' for the 'Holiday' table of presents for opening the app on the day (all legendary, so it breaks the rarity rule on purpose). Holiday tables don't count towards finding every gift for the Moon. 'icon' shows on a table's achievement when it has no 'animal'.",
 	"rarities": [
-		{"id": "common", "name": "Common", "colour": "#3ba55c", "text_colour": "#25713d", "trade_in": 5},
-		{"id": "rare", "name": "Rare", "colour": "#2f7bc2", "text_colour": "#1f5e99", "trade_in": 5},
-		{"id": "epic", "name": "Epic", "colour": "#7e4fd6", "text_colour": "#5f35ae", "trade_in": 3},
-		{"id": "legendary", "name": "Legendary", "colour": "#e2a615", "text_colour": "#8a5f00"}
+		{
+			"id": "common",
+			"name": "Common",
+			"colour": "#3ba55c",
+			"text_colour": "#25713d",
+			"trade_in": 5
+		},
+		{
+			"id": "rare",
+			"name": "Rare",
+			"colour": "#2f7bc2",
+			"text_colour": "#1f5e99",
+			"trade_in": 5
+		},
+		{
+			"id": "epic",
+			"name": "Epic",
+			"colour": "#7e4fd6",
+			"text_colour": "#5f35ae",
+			"trade_in": 3
+		},
+		{
+			"id": "legendary",
+			"name": "Legendary",
+			"colour": "#e2a615",
+			"text_colour": "#8a5f00"
+		}
 	],
 	"tables": [
-		{"id": "dog", "name": "Dog", "animal": "dog1"},
-		{"id": "cat", "name": "Cat", "animal": "cat"},
-		{"id": "rabbit", "name": "Rabbit", "animal": "rabbit"},
-		{"id": "sheep", "name": "Sheep", "animal": "sheep"},
-		{"id": "bird", "name": "Bird", "animal": "bird"},
-		{"id": "pig", "name": "Pig", "animal": "pig"},
-		{"id": "snail", "name": "Snail", "animal": "snail"},
-		{"id": "tortoise", "name": "Tortoise", "animal": "tortoise"},
-		{"id": "bear", "name": "Bear", "animal": "bear"},
-		{"id": "frog", "name": "Frog", "animal": "frog"},
-		{"id": "fox", "name": "Fox", "animal": "fox"},
-		{"id": "parakeet", "name": "Parakeet", "animal": "parakeet"},
-		{"id": "spider", "name": "Spider", "animal": "spider"},
-		{"id": "hyrax", "name": "Rock Hyrax", "animal": "hyrax"},
-		{"id": "lizard", "name": "Lizard", "animal": "lizard"},
-		{"id": "snake", "name": "Snake", "animal": "snake"},
-		{"id": "monkey", "name": "Monkey", "animal": "monkey"},
-		{"id": "gorilla", "name": "Gorilla", "animal": "gorilla"},
-		{"id": "tiger", "name": "Tiger", "animal": "tiger"},
-		{"id": "giraffe", "name": "Giraffe", "animal": "giraffe"},
-		{"id": "elephant", "name": "Elephant", "animal": "elephant"},
-		{"id": "rhino", "name": "Rhino", "animal": "rhino"},
-		{"id": "leopard", "name": "Leopard", "animal": "leopard"},
-		{"id": "lion", "name": "Lion", "animal": "lion"},
-		{"id": "eagle", "name": "Eagle", "animal": "eagle"},
-		{"id": "red_panda", "name": "Red Panda", "animal": "red_panda"},
-		{"id": "skeleton_dog", "name": "Skeleton Dog", "animal": "skeleton_dog", "holiday": "halloween"},
-		{"id": "reindeer", "name": "Reindeer", "animal": "reindeer", "holiday": "christmas"},
-		{"id": "easter_egg", "name": "Easter Egg", "animal": "easter_egg", "holiday": "easter"},
-		{"id": "birthday_cake", "name": "Birthday Cake", "animal": "birthday_cake", "holiday": "birthday"},
-		{"id": "holiday", "name": "Holiday", "animal": "", "icon": "gift", "holiday": "any"}
+		{
+			"id": "dog",
+			"name": "Dog",
+			"animal": "dog1"
+		},
+		{
+			"id": "cat",
+			"name": "Cat",
+			"animal": "cat"
+		},
+		{
+			"id": "rabbit",
+			"name": "Rabbit",
+			"animal": "rabbit"
+		},
+		{
+			"id": "sheep",
+			"name": "Sheep",
+			"animal": "sheep"
+		},
+		{
+			"id": "bird",
+			"name": "Bird",
+			"animal": "bird"
+		},
+		{
+			"id": "pig",
+			"name": "Pig",
+			"animal": "pig"
+		},
+		{
+			"id": "snail",
+			"name": "Snail",
+			"animal": "snail"
+		},
+		{
+			"id": "tortoise",
+			"name": "Tortoise",
+			"animal": "tortoise"
+		},
+		{
+			"id": "bear",
+			"name": "Bear",
+			"animal": "bear"
+		},
+		{
+			"id": "frog",
+			"name": "Frog",
+			"animal": "frog"
+		},
+		{
+			"id": "fox",
+			"name": "Fox",
+			"animal": "fox"
+		},
+		{
+			"id": "parakeet",
+			"name": "Parakeet",
+			"animal": "parakeet"
+		},
+		{
+			"id": "spider",
+			"name": "Spider",
+			"animal": "spider"
+		},
+		{
+			"id": "hyrax",
+			"name": "Rock Hyrax",
+			"animal": "hyrax"
+		},
+		{
+			"id": "lizard",
+			"name": "Lizard",
+			"animal": "lizard"
+		},
+		{
+			"id": "snake",
+			"name": "Snake",
+			"animal": "snake"
+		},
+		{
+			"id": "monkey",
+			"name": "Monkey",
+			"animal": "monkey"
+		},
+		{
+			"id": "gorilla",
+			"name": "Gorilla",
+			"animal": "gorilla"
+		},
+		{
+			"id": "tiger",
+			"name": "Tiger",
+			"animal": "tiger"
+		},
+		{
+			"id": "giraffe",
+			"name": "Giraffe",
+			"animal": "giraffe"
+		},
+		{
+			"id": "elephant",
+			"name": "Elephant",
+			"animal": "elephant"
+		},
+		{
+			"id": "rhino",
+			"name": "Rhino",
+			"animal": "rhino"
+		},
+		{
+			"id": "leopard",
+			"name": "Leopard",
+			"animal": "leopard"
+		},
+		{
+			"id": "lion",
+			"name": "Lion",
+			"animal": "lion"
+		},
+		{
+			"id": "eagle",
+			"name": "Eagle",
+			"animal": "eagle"
+		},
+		{
+			"id": "red_panda",
+			"name": "Red Panda",
+			"animal": "red_panda"
+		},
+		{
+			"id": "mammoth",
+			"name": "Mammoth",
+			"animal": "mammoth"
+		},
+		{
+			"id": "fish",
+			"name": "Fish",
+			"animal": "fish"
+		},
+		{
+			"id": "crab",
+			"name": "Crab",
+			"animal": "crab"
+		},
+		{
+			"id": "whale",
+			"name": "Whale",
+			"animal": "whale"
+		},
+		{
+			"id": "pterodactyl",
+			"name": "Pterodactyl",
+			"animal": "pterodactyl"
+		},
+		{
+			"id": "triceratops",
+			"name": "Triceratops",
+			"animal": "triceratops"
+		},
+		{
+			"id": "stegosaurus",
+			"name": "Stegosaurus",
+			"animal": "stegosaurus"
+		},
+		{
+			"id": "diplodocus",
+			"name": "Diplodocus",
+			"animal": "diplodocus"
+		},
+		{
+			"id": "t_rex",
+			"name": "T. rex",
+			"animal": "t_rex"
+		},
+		{
+			"id": "skeleton_dog",
+			"name": "Skeleton Dog",
+			"animal": "skeleton_dog",
+			"holiday": "halloween"
+		},
+		{
+			"id": "reindeer",
+			"name": "Reindeer",
+			"animal": "reindeer",
+			"holiday": "christmas"
+		},
+		{
+			"id": "easter_egg",
+			"name": "Easter Egg",
+			"animal": "easter_egg",
+			"holiday": "easter"
+		},
+		{
+			"id": "birthday_cake",
+			"name": "Birthday Cake",
+			"animal": "birthday_cake",
+			"holiday": "birthday"
+		},
+		{
+			"id": "holiday",
+			"name": "Holiday",
+			"animal": "",
+			"icon": "gift",
+			"holiday": "any"
+		}
 	],
 	"gifts": [
-		{"id": "dog_common", "table": "dog", "rarity": "common", "name": "Tennis Ball", "description": "Used for fetch. It's a bit slobbery..."},
-		{"id": "dog_rare", "table": "dog", "rarity": "rare", "name": "Pinecone", "description": "Fell from a pine tree. Smells nice."},
-		{"id": "dog_epic", "table": "dog", "rarity": "epic", "name": "Seasonal Jumper", "description": "Makes you feel very autumnal.", "slot": "top", "style": "jumper"},
-		{"id": "dog_legendary", "table": "dog", "rarity": "legendary", "name": "Golden Collar", "description": "Shiny, golden and very stylish.", "slot": "neckwear", "style": "collar"},
-
-		{"id": "cat_common", "table": "cat", "rarity": "common", "name": "Feather", "description": "No birds harmed in the process."},
-		{"id": "cat_rare", "table": "cat", "rarity": "rare", "name": "Beetle", "description": "A tiny, shiny green beetle. Likes to explore."},
-		{"id": "cat_epic", "table": "cat", "rarity": "epic", "name": "Jade Ring", "description": "Makes you feel royal.", "slot": "gloves", "style": "ring"},
-		{"id": "cat_legendary", "table": "cat", "rarity": "legendary", "name": "Cat Ear Beanie", "description": "Meow.", "slot": "hat", "style": "ears"},
-
-		{"id": "rabbit_common", "table": "rabbit", "rarity": "common", "name": "Carrot", "description": "Helps you to see in the dark (maybe)."},
-		{"id": "rabbit_rare", "table": "rabbit", "rarity": "rare", "name": "Celery", "description": "Crunchy. Shaped like a slide for ants."},
-		{"id": "rabbit_epic", "table": "rabbit", "rarity": "epic", "name": "Ruby Ring", "description": "Looks very shiny.", "slot": "gloves", "style": "ring"},
-		{"id": "rabbit_legendary", "table": "rabbit", "rarity": "legendary", "name": "Magic Hat", "description": "I'm pretty sure there's a rabbit underneath.", "slot": "hat", "style": "top_hat"},
-
-		{"id": "sheep_common", "table": "sheep", "rarity": "common", "name": "Tuft of Wool", "description": "Soft and a little bit scratchy."},
-		{"id": "sheep_rare", "table": "sheep", "rarity": "rare", "name": "Clover", "description": "Four leaves! Today is a lucky day."},
-		{"id": "sheep_epic", "table": "sheep", "rarity": "epic", "name": "Wool Mittens", "description": "Knitted from the finest fleece.", "slot": "gloves", "style": "mittens"},
-		{"id": "sheep_legendary", "table": "sheep", "rarity": "legendary", "name": "Shepherd's Crook", "description": "Shoo! Shoo!", "slot": "walking_stick", "style": "stick"},
-
-		{"id": "bird_common", "table": "bird", "rarity": "common", "name": "Berries", "description": "A few lovely red berries. Yummy."},
-		{"id": "bird_rare", "table": "bird", "rarity": "rare", "name": "Egg", "description": "A freshly laid egg!"},
-		{"id": "bird_epic", "table": "bird", "rarity": "epic", "name": "Nest Hat", "description": "'Hand' made just for you!", "slot": "hat", "style": "nest"},
-		{"id": "bird_legendary", "table": "bird", "rarity": "legendary", "name": "Feather Cape", "description": "You can almost fly away wearing this.", "slot": "top", "style": "cape"},
-
-		{"id": "pig_common", "table": "pig", "rarity": "common", "name": "Muddy Acorn", "description": "Found at the bottom of a puddle."},
-		{"id": "pig_rare", "table": "pig", "rarity": "rare", "name": "Truffle", "description": "Smells very fancy. Probably expensive."},
-		{"id": "pig_epic", "table": "pig", "rarity": "epic", "name": "Tweed Scarf", "description": "Pink and purple and exciting to wear.", "slot": "neckwear", "style": "scarf"},
-		{"id": "pig_legendary", "table": "pig", "rarity": "legendary", "name": "Straw Hat", "description": "Keeps the sun off while you walk.", "slot": "hat", "style": "cap"},
-
-		{"id": "snail_common", "table": "snail", "rarity": "common", "name": "Slime", "description": "Sticky and gooey slime."},
-		{"id": "snail_rare", "table": "snail", "rarity": "rare", "name": "Burger", "description": "A burger! Where did it find this?"},
-		{"id": "snail_epic", "table": "snail", "rarity": "epic", "name": "Bow Tie", "description": "Makes you look fancy.", "slot": "neckwear", "style": "bowtie"},
-		{"id": "snail_legendary", "table": "snail", "rarity": "legendary", "name": "Snail Slippers", "description": "Comfy + stylish. Dream combo.", "slot": "shoes", "style": "slippers"},
-
-		{"id": "tortoise_common", "table": "tortoise", "rarity": "common", "name": "Dandelion", "description": "Its favourite snack. Very yellow."},
-		{"id": "tortoise_rare", "table": "tortoise", "rarity": "rare", "name": "Sea Glass", "description": "Smoothed by the waves for years and years."},
-		{"id": "tortoise_epic", "table": "tortoise", "rarity": "epic", "name": "Shell Necklace", "description": "Tiny shells on a string.", "slot": "neckwear", "style": "necklace"},
-		{"id": "tortoise_legendary", "table": "tortoise", "rarity": "legendary", "name": "Ancient Crown", "description": "Worn by the elder tortoise. Your hard work has been honoured.", "slot": "hat", "style": "crown"},
-
-		{"id": "bear_common", "table": "bear", "rarity": "common", "name": "Blackberry", "description": "A sweet and tangy blackberry. Scrummy."},
-		{"id": "bear_rare", "table": "bear", "rarity": "rare", "name": "Beehive", "description": "I think there are still bees living here..."},
-		{"id": "bear_epic", "table": "bear", "rarity": "epic", "name": "Bear Walking Stick", "description": "Can be equipped to walk with. Looks super cool.", "slot": "walking_stick", "style": "stick"},
-		{"id": "bear_legendary", "table": "bear", "rarity": "legendary", "name": "Salmon Hat", "description": "Smelly fishy. An abnormally large salmon.", "slot": "hat", "style": "salmon_hat"},
-
-		{"id": "frog_common", "table": "frog", "rarity": "common", "name": "Lily Pad", "description": "A good place for a sit down (if you're a little frog)."},
-		{"id": "frog_rare", "table": "frog", "rarity": "rare", "name": "Dragonfly", "description": "Zooms about. Hard to keep hold of."},
-		{"id": "frog_epic", "table": "frog", "rarity": "epic", "name": "Pond Hoodie", "description": "Green, damp and cosy.", "slot": "top", "style": "hoodie"},
-		{"id": "frog_legendary", "table": "frog", "rarity": "legendary", "name": "Frog Bucket Hat", "description": "Cute. Wear it!", "slot": "hat", "style": "bucket_hat"},
-
-		{"id": "fox_common", "table": "fox", "rarity": "common", "name": "Chip", "description": "Found behind the chip shop. Still warm."},
-		{"id": "fox_rare", "table": "fox", "rarity": "rare", "name": "Lost Glove", "description": "Someone will be missing this."},
-		{"id": "fox_epic", "table": "fox", "rarity": "epic", "name": "Fox Scarf", "description": "Bushy and orange.", "slot": "neckwear", "style": "scarf"},
-		{"id": "fox_legendary", "table": "fox", "rarity": "legendary", "name": "Night Cap", "description": "All ready for bed.", "slot": "hat", "style": "beanie"},
-
-		{"id": "parakeet_common", "table": "parakeet", "rarity": "common", "name": "Sunflower Seed", "description": "A crunchy little snack."},
-		{"id": "parakeet_rare", "table": "parakeet", "rarity": "rare", "name": "Bottle Cap", "description": "Shiny! It had to have it."},
-		{"id": "parakeet_epic", "table": "parakeet", "rarity": "epic", "name": "Bright Bandana", "description": "Very loud colours.", "slot": "neckwear", "style": "scarf"},
-		{"id": "parakeet_legendary", "table": "parakeet", "rarity": "legendary", "name": "Parrot Cape", "description": "", "slot": "top", "style": "cape"},
-
-		{"id": "spider_common", "table": "spider", "rarity": "common", "name": "Dewdrop", "description": "Caught on a web at sunrise."},
-		{"id": "spider_rare", "table": "spider", "rarity": "rare", "name": "Fly", "description": "Wrapped up for later. Lovely."},
-		{"id": "spider_epic", "table": "spider", "rarity": "epic", "name": "Silk Scarf", "description": "Spun by hand. All eight of them.", "slot": "neckwear", "style": "scarf"},
-		{"id": "spider_legendary", "table": "spider", "rarity": "legendary", "name": "Spooky Hat", "description": "Eek! The eyes seem to follow you...", "slot": "hat", "style": "witch"},
-
-		{"id": "hyrax_common", "table": "hyrax", "rarity": "common", "name": "Smooth Stone", "description": "Warm from sunbathing all day."},
-		{"id": "hyrax_rare", "table": "hyrax", "rarity": "rare", "name": "Dry Leaf", "description": "Crunchy. Makes a nice sound."},
-		{"id": "hyrax_epic", "table": "hyrax", "rarity": "epic", "name": "Desert Tee", "description": "Sandy coloured and breezy.", "slot": "top", "style": "tee"},
-		{"id": "hyrax_legendary", "table": "hyrax", "rarity": "legendary", "name": "Sun Hat", "description": "Protects your neck and face from the warm warm sun.", "slot": "hat", "style": "cap"},
-
-		{"id": "lizard_common", "table": "lizard", "rarity": "common", "name": "Sand Dollar", "description": "Not real money, sadly."},
-		{"id": "lizard_rare", "table": "lizard", "rarity": "rare", "name": "Shed Skin", "description": "A little bit gross. A little bit cool."},
-		{"id": "lizard_epic", "table": "lizard", "rarity": "epic", "name": "Scale Ring", "description": "Shimmers in the sun.", "slot": "gloves", "style": "ring"},
-		{"id": "lizard_legendary", "table": "lizard", "rarity": "legendary", "name": "Frill Collar", "description": "Like a mane for a lizard. Look at it!", "slot": "neckwear", "style": "collar"},
-
-		{"id": "snake_common", "table": "snake", "rarity": "common", "name": "Pebble", "description": "A lovely smooth oval pebble. Very nice."},
-		{"id": "snake_rare", "table": "snake", "rarity": "rare", "name": "Rattle", "description": "Shake it. Go on."},
-		{"id": "snake_epic", "table": "snake", "rarity": "epic", "name": "Snake Scarf", "description": "Looks like a friendly snake is giving your neck a hug.", "slot": "neckwear", "style": "necklace"},
-		{"id": "snake_legendary", "table": "snake", "rarity": "legendary", "name": "Charmer's Hat", "description": "All you need is a flute and a charming song.", "slot": "hat", "style": "alpine"},
-
-		{"id": "monkey_common", "table": "monkey", "rarity": "common", "name": "Banana", "description": "The classic. Slightly bruised."},
-		{"id": "monkey_rare", "table": "monkey", "rarity": "rare", "name": "Coconut", "description": "Plucked from a palm tree, crack it open and enjoy!"},
-		{"id": "monkey_epic", "table": "monkey", "rarity": "epic", "name": "Vine Necklace", "description": "Green and leafy.", "slot": "neckwear", "style": "necklace"},
-		{"id": "monkey_legendary", "table": "monkey", "rarity": "legendary", "name": "Jungle Crown", "description": "Stolen from the monkey king. He might want it back...", "slot": "hat", "style": "crown"},
-
-		{"id": "gorilla_common", "table": "gorilla", "rarity": "common", "name": "Bamboo Shoot", "description": "Crunchy and fresh."},
-		{"id": "gorilla_rare", "table": "gorilla", "rarity": "rare", "name": "Big Leaf", "description": "Works as an umbrella."},
-		{"id": "gorilla_epic", "table": "gorilla", "rarity": "epic", "name": "Jungle Jumper", "description": "Big, warm and green.", "slot": "top", "style": "jumper"},
-		{"id": "gorilla_legendary", "table": "gorilla", "rarity": "legendary", "name": "Silverback Cap", "description": "You look like the alpha when you wear this.", "slot": "hat", "style": "cap"},
-
-		{"id": "tiger_common", "table": "tiger", "rarity": "common", "name": "Mango", "description": "Ripe and very sticky."},
-		{"id": "tiger_rare", "table": "tiger", "rarity": "rare", "name": "Orchid", "description": "A rare flower from deep in the jungle."},
-		{"id": "tiger_epic", "table": "tiger", "rarity": "epic", "name": "Stripy Scarf", "description": "Orange and black. Wear it to tea.", "slot": "neckwear", "style": "scarf"},
-		{"id": "tiger_legendary", "table": "tiger", "rarity": "legendary", "name": "Tiger Paws", "description": "Big big paws. Fuzzy and warm.", "slot": "gloves", "style": "paws"},
-
-		{"id": "giraffe_common", "table": "giraffe", "rarity": "common", "name": "Acacia Leaf", "description": "From the very top of the tree."},
-		{"id": "giraffe_rare", "table": "giraffe", "rarity": "rare", "name": "Long Twig", "description": "Whoops- this isn't edible!"},
-		{"id": "giraffe_epic", "table": "giraffe", "rarity": "epic", "name": "Spotty Tee", "description": "Patches all over, helps you blend in.", "slot": "top", "style": "tee"},
-		{"id": "giraffe_legendary", "table": "giraffe", "rarity": "legendary", "name": "Tall Hat", "description": "Gives you a couple extra inches.", "slot": "hat", "style": "top_hat"},
-
-		{"id": "elephant_common", "table": "elephant", "rarity": "common", "name": "Peanut", "description": "Small, but a lovely thought."},
-		{"id": "elephant_rare", "table": "elephant", "rarity": "rare", "name": "Water Lily", "description": "Plucked from the watering hole."},
-		{"id": "elephant_epic", "table": "elephant", "rarity": "epic", "name": "Elephant Jumper", "description": "Roomy and cosy.", "slot": "top", "style": "hoodie"},
-		{"id": "elephant_legendary", "table": "elephant", "rarity": "legendary", "name": "Safari Hat", "description": "Wear it while looking for these wonderful animals.", "slot": "hat", "style": "alpine"},
-
-		{"id": "rhino_common", "table": "rhino", "rarity": "common", "name": "Mud Ball", "description": "Keeps the sun off. Apparently."},
-		{"id": "rhino_rare", "table": "rhino", "rarity": "rare", "name": "Oxpecker Feather", "description": "From its little bird friend."},
-		{"id": "rhino_epic", "table": "rhino", "rarity": "epic", "name": "Armoured Mittens", "description": "Tough as anything.", "slot": "gloves", "style": "mittens"},
-		{"id": "rhino_legendary", "table": "rhino", "rarity": "legendary", "name": "Horn Helmet", "description": "Reminiscent of the Vikings.", "slot": "hat", "style": "pot"},
-
-		{"id": "leopard_common", "table": "leopard", "rarity": "common", "name": "Thorn", "description": "Pulled out of a paw. Ouch."},
-		{"id": "leopard_rare", "table": "leopard", "rarity": "rare", "name": "Spotted Feather", "description": "Snatched mid-air."},
-		{"id": "leopard_epic", "table": "leopard", "rarity": "epic", "name": "Spotted Scarf", "description": " Very stylish.", "slot": "neckwear", "style": "scarf"},
-		{"id": "leopard_legendary", "table": "leopard", "rarity": "legendary", "name": "Leopard Cape", "description": "", "slot": "top", "style": "cape"},
-
-		{"id": "lion_common", "table": "lion", "rarity": "common", "name": "Golden Grass", "description": "A tuft from the savanna."},
-		{"id": "lion_rare", "table": "lion", "rarity": "rare", "name": "Lion's Tooth", "description": "Wobbly. It fell out on its own."},
-		{"id": "lion_epic", "table": "lion", "rarity": "epic", "name": "Mane Wig", "description": "Fluffy and golden.", "slot": "hair", "style": "curly"},
-		{"id": "lion_legendary", "table": "lion", "rarity": "legendary", "name": "Lion King Crown", "description": "Everything the light touches belongs to you now.", "slot": "hat", "style": "crown"},
-
-		{"id": "eagle_common", "table": "eagle", "rarity": "common", "name": "Snowy Twig", "description": "Brought down from the mountain."},
-		{"id": "eagle_rare", "table": "eagle", "rarity": "rare", "name": "Eagle Feather", "description": "Long, brown and very proud."},
-		{"id": "eagle_epic", "table": "eagle", "rarity": "epic", "name": "Mountain Cape", "description": "Sweeps in the wind.", "slot": "top", "style": "cape"},
-		{"id": "eagle_legendary", "table": "eagle", "rarity": "legendary", "name": "Falconry Glove", "description": "Tough and thick. Hold your hand out and it'll come and land.", "slot": "gloves", "style": "falconry_glove"},
-
-		{"id": "red_panda_common", "table": "red_panda", "rarity": "common", "name": "Cherry", "description": "A little sour. Still tasty."},
-		{"id": "red_panda_rare", "table": "red_panda", "rarity": "rare", "name": "Blossom", "description": "A pink petal from the tree."},
-		{"id": "red_panda_epic", "table": "red_panda", "rarity": "epic", "name": "Bamboo Stick", "description": "Light and strong.", "slot": "walking_stick", "style": "stick"},
-		{"id": "red_panda_legendary", "table": "red_panda", "rarity": "legendary", "name": "Blossom Crown", "description": "Pink and donned with flowers. So pretty.", "slot": "hat", "style": "crown"},
-
-		{"id": "skeleton_dog_common", "table": "skeleton_dog", "rarity": "common", "name": "Spare Rib", "description": "Fell out. Whoops."},
-		{"id": "skeleton_dog_rare", "table": "skeleton_dog", "rarity": "rare", "name": "Glow Lantern", "description": "Lights the way home."},
-		{"id": "skeleton_dog_epic", "table": "skeleton_dog", "rarity": "epic", "name": "Bone Necklace", "description": " Rattles a bit.", "slot": "neckwear", "style": "necklace", "colour": "#efe8d8"},
-		{"id": "skeleton_dog_legendary", "table": "skeleton_dog", "rarity": "legendary", "name": "Witch's Hat", "description": "", "slot": "hat", "style": "witch", "colour": "#3b2f4a"},
-		
-		{"id": "reindeer_common", "table": "reindeer", "rarity": "common", "name": "Tangerine", "description": "Saved from a snowman."},
-		{"id": "reindeer_rare", "table": "reindeer", "rarity": "rare", "name": "Sleigh Bell", "description": "Jingles when you shake it."},
-		{"id": "reindeer_epic", "table": "reindeer", "rarity": "epic", "name": "Festive Jumper", "description": "Itchy but worth it.", "slot": "top", "style": "jumper", "colour": "#b8322e"},
-		{"id": "reindeer_legendary", "table": "reindeer", "rarity": "legendary", "name": "Antler Headband", "description": "All you need is a red nose to guide your way.", "slot": "hat", "style": "antlers", "colour": "#8a5a3a"},
-		
-		{"id": "easter_egg_common", "table": "easter_egg", "rarity": "common", "name": "Chocolate Coin", "description": "Melts if you hold it too long."},
-		{"id": "easter_egg_rare", "table": "easter_egg", "rarity": "rare", "name": "Painted Shell", "description": "Someone took their time on this."},
-		{"id": "easter_egg_epic", "table": "easter_egg", "rarity": "epic", "name": "Spring Scarf", "description": "Pastel and light.", "slot": "neckwear", "style": "scarf", "colour": "#a8d8b0"},
-		{"id": "easter_egg_legendary", "table": "easter_egg", "rarity": "legendary", "name": "Nest Bonnet", "description": "There might be come chocolate eggs inside it.", "slot": "hat", "style": "nest"},
-		
-		{"id": "birthday_cake_common", "table": "birthday_cake", "rarity": "common", "name": "Candle", "description": "Make a wish. You've earned it."},
-		{"id": "birthday_cake_rare", "table": "birthday_cake", "rarity": "rare", "name": "Party Popper", "description": "Pop!"},
-		{"id": "birthday_cake_epic", "table": "birthday_cake", "rarity": "epic", "name": "Party Bow Tie", "description": "Very dapper, very colourful.", "slot": "neckwear", "style": "bowtie", "colour": "#e0559a"},
-		{"id": "birthday_cake_legendary", "table": "birthday_cake", "rarity": "legendary", "name": "Birthday Crown", "description": "A birthday crown for a dedicated worker.", "slot": "hat", "style": "crown"},
-
-		{"id": "pumpkin_head", "table": "holiday", "rarity": "legendary", "name": "Pumpkin Head", "description": "A present for opening the app on Halloween.", "slot": "hat", "style": "pumpkin", "colour": "#e8812c"},
-		{"id": "tree_costume", "table": "holiday", "rarity": "legendary", "name": "Christmas Tree Costume", "description": "A present for opening the app at Christmas.", "slot": "top", "style": "tree", "colour": "#3f7d45"},
-		{"id": "bunny_ears", "table": "holiday", "rarity": "legendary", "name": "Bunny Ears", "description": "A present for opening the app at Easter.", "slot": "hat", "style": "bunny_ears", "colour": "#f3e6ea"},
-		{"id": "party_hat", "table": "holiday", "rarity": "legendary", "name": "Party Hat", "description": "A present for opening the app on your birthday.", "slot": "hat", "style": "party", "colour": "#e0559a"}
+		{
+			"id": "dog_common",
+			"table": "dog",
+			"rarity": "common",
+			"name": "Tennis Ball",
+			"description": "Used for fetch. It's a bit slobbery..."
+		},
+		{
+			"id": "dog_rare",
+			"table": "dog",
+			"rarity": "rare",
+			"name": "Pinecone",
+			"description": "Fell from a pine tree. Smells nice."
+		},
+		{
+			"id": "dog_epic",
+			"table": "dog",
+			"rarity": "epic",
+			"name": "Squeaky Bone",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "dog_legendary",
+			"table": "dog",
+			"rarity": "legendary",
+			"name": "Golden Collar",
+			"description": "Shiny, golden and very stylish.",
+			"slot": "neckwear",
+			"style": "collar"
+		},
+		{
+			"id": "dog_legendary2",
+			"table": "dog",
+			"rarity": "legendary",
+			"name": "Seasonal Jumper",
+			"description": "Makes you feel very autumnal.",
+			"slot": "top",
+			"style": "jumper",
+			"colour": "#c46a2c",
+			"emblem": "leaf"
+		},
+		{
+			"id": "cat_common",
+			"table": "cat",
+			"rarity": "common",
+			"name": "Feather",
+			"description": "No birds harmed in the process."
+		},
+		{
+			"id": "cat_rare",
+			"table": "cat",
+			"rarity": "rare",
+			"name": "Beetle",
+			"description": "A tiny, shiny green beetle. Likes to explore."
+		},
+		{
+			"id": "cat_epic",
+			"table": "cat",
+			"rarity": "epic",
+			"name": "Ball of Yarn",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "cat_legendary",
+			"table": "cat",
+			"rarity": "legendary",
+			"name": "Cat Ear Beanie",
+			"description": "Meow.",
+			"slot": "hat",
+			"style": "ears",
+			"colour": "#3b3b46"
+		},
+		{
+			"id": "cat_legendary2",
+			"table": "cat",
+			"rarity": "legendary",
+			"name": "Jade Ring",
+			"description": "Makes you feel royal.",
+			"slot": "gloves",
+			"style": "ring",
+			"colour": "#2e9e6a"
+		},
+		{
+			"id": "rabbit_common",
+			"table": "rabbit",
+			"rarity": "common",
+			"name": "Carrot",
+			"description": "Helps you to see in the dark (maybe)."
+		},
+		{
+			"id": "rabbit_rare",
+			"table": "rabbit",
+			"rarity": "rare",
+			"name": "Celery",
+			"description": "Crunchy. Shaped like a slide for ants."
+		},
+		{
+			"id": "rabbit_epic",
+			"table": "rabbit",
+			"rarity": "epic",
+			"name": "Golden Carrot",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "rabbit_legendary",
+			"table": "rabbit",
+			"rarity": "legendary",
+			"name": "Magic Hat",
+			"description": "I'm pretty sure there's a rabbit underneath.",
+			"slot": "hat",
+			"style": "top_hat",
+			"colour": "#2b2523"
+		},
+		{
+			"id": "rabbit_legendary2",
+			"table": "rabbit",
+			"rarity": "legendary",
+			"name": "Ruby Ring",
+			"description": "Looks very shiny.",
+			"slot": "gloves",
+			"style": "ring",
+			"colour": "#c0392b"
+		},
+		{
+			"id": "sheep_common",
+			"table": "sheep",
+			"rarity": "common",
+			"name": "Tuft of Wool",
+			"description": "Soft and a little bit scratchy."
+		},
+		{
+			"id": "sheep_rare",
+			"table": "sheep",
+			"rarity": "rare",
+			"name": "Clover",
+			"description": "Four leaves! Today is a lucky day."
+		},
+		{
+			"id": "sheep_epic",
+			"table": "sheep",
+			"rarity": "epic",
+			"name": "Shearing Comb",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "sheep_legendary",
+			"table": "sheep",
+			"rarity": "legendary",
+			"name": "Shepherd's Crook",
+			"description": "Shoo! Shoo!",
+			"slot": "walking_stick",
+			"style": "crook",
+			"colour": "#8a6248"
+		},
+		{
+			"id": "sheep_legendary2",
+			"table": "sheep",
+			"rarity": "legendary",
+			"name": "Wool Mittens",
+			"description": "Knitted from the finest fleece.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#efe6d4"
+		},
+		{
+			"id": "bird_common",
+			"table": "bird",
+			"rarity": "common",
+			"name": "Berries",
+			"description": "A few lovely red berries. Yummy."
+		},
+		{
+			"id": "bird_rare",
+			"table": "bird",
+			"rarity": "rare",
+			"name": "Egg",
+			"description": "A freshly laid egg!"
+		},
+		{
+			"id": "bird_epic",
+			"table": "bird",
+			"rarity": "epic",
+			"name": "Shiny Feather",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "bird_legendary",
+			"table": "bird",
+			"rarity": "legendary",
+			"name": "Feather Cape",
+			"description": "You can almost fly away wearing this.",
+			"slot": "top",
+			"style": "cape",
+			"colour": "#4a8fd9",
+			"emblem": "feather_gold"
+		},
+		{
+			"id": "bird_legendary2",
+			"table": "bird",
+			"rarity": "legendary",
+			"name": "Nest Hat",
+			"description": "'Hand' made just for you!",
+			"slot": "hat",
+			"style": "nest",
+			"colour": "#8a6a45"
+		},
+		{
+			"id": "pig_common",
+			"table": "pig",
+			"rarity": "common",
+			"name": "Muddy Acorn",
+			"description": "Found at the bottom of a puddle."
+		},
+		{
+			"id": "pig_rare",
+			"table": "pig",
+			"rarity": "rare",
+			"name": "Truffle",
+			"description": "Smells very fancy. Probably expensive."
+		},
+		{
+			"id": "pig_epic",
+			"table": "pig",
+			"rarity": "epic",
+			"name": "Truffle",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "pig_legendary",
+			"table": "pig",
+			"rarity": "legendary",
+			"name": "Muddy Wellies",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "wellies",
+			"colour": "#8a5a3a"
+		},
+		{
+			"id": "pig_legendary2",
+			"table": "pig",
+			"rarity": "legendary",
+			"name": "Tweed Scarf",
+			"description": "Pink and purple and exciting to wear.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#c25a9a"
+		},
+		{
+			"id": "snail_common",
+			"table": "snail",
+			"rarity": "common",
+			"name": "Slime",
+			"description": "Sticky and gooey slime."
+		},
+		{
+			"id": "snail_rare",
+			"table": "snail",
+			"rarity": "rare",
+			"name": "Burger",
+			"description": "A burger! Where did it find this?"
+		},
+		{
+			"id": "snail_epic",
+			"table": "snail",
+			"rarity": "epic",
+			"name": "Spiral Shell",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "snail_legendary",
+			"table": "snail",
+			"rarity": "legendary",
+			"name": "Snail Slippers",
+			"description": "Comfy + stylish. Dream combo.",
+			"slot": "shoes",
+			"style": "slippers",
+			"colour": "#a7c66a"
+		},
+		{
+			"id": "snail_legendary2",
+			"table": "snail",
+			"rarity": "legendary",
+			"name": "Bow Tie",
+			"description": "Makes you look fancy.",
+			"slot": "neckwear",
+			"style": "bowtie",
+			"colour": "#7a3fa0"
+		},
+		{
+			"id": "tortoise_common",
+			"table": "tortoise",
+			"rarity": "common",
+			"name": "Dandelion",
+			"description": "Its favourite snack. Very yellow."
+		},
+		{
+			"id": "tortoise_rare",
+			"table": "tortoise",
+			"rarity": "rare",
+			"name": "Sea Glass",
+			"description": "Smoothed by the waves for years and years."
+		},
+		{
+			"id": "tortoise_epic",
+			"table": "tortoise",
+			"rarity": "epic",
+			"name": "Old Map",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "tortoise_legendary",
+			"table": "tortoise",
+			"rarity": "legendary",
+			"name": "Ancient Staff",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "staff",
+			"colour": "#8a6248",
+			"detail": "gem",
+			"accent": "#8e5ad0"
+		},
+		{
+			"id": "tortoise_legendary2",
+			"table": "tortoise",
+			"rarity": "legendary",
+			"name": "Shell Necklace",
+			"description": "Tiny shells on a string.",
+			"slot": "neckwear",
+			"style": "necklace",
+			"colour": "#e8c9a8"
+		},
+		{
+			"id": "bear_common",
+			"table": "bear",
+			"rarity": "common",
+			"name": "Blackberry",
+			"description": "A sweet and tangy blackberry. Scrummy."
+		},
+		{
+			"id": "bear_rare",
+			"table": "bear",
+			"rarity": "rare",
+			"name": "Beehive",
+			"description": "I think there are still bees living here..."
+		},
+		{
+			"id": "bear_epic",
+			"table": "bear",
+			"rarity": "epic",
+			"name": "Honey Pot",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "bear_legendary",
+			"table": "bear",
+			"rarity": "legendary",
+			"name": "Salmon Hat",
+			"description": "Smelly fishy. An abnormally large salmon.",
+			"slot": "hat",
+			"style": "salmon_hat",
+			"colour": "#e98a6a"
+		},
+		{
+			"id": "bear_legendary2",
+			"table": "bear",
+			"rarity": "legendary",
+			"name": "Bear Walking Stick",
+			"description": "Can be equipped to walk with. Looks super cool.",
+			"slot": "walking_stick",
+			"style": "stick",
+			"colour": "#6b4c38",
+			"detail": "bear",
+			"accent": "#d9a441"
+		},
+		{
+			"id": "frog_common",
+			"table": "frog",
+			"rarity": "common",
+			"name": "Lily Pad",
+			"description": "A good place for a sit down (if you're a little frog)."
+		},
+		{
+			"id": "frog_rare",
+			"table": "frog",
+			"rarity": "rare",
+			"name": "Dragonfly",
+			"description": "Zooms about. Hard to keep hold of."
+		},
+		{
+			"id": "frog_epic",
+			"table": "frog",
+			"rarity": "epic",
+			"name": "Lily Pad",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "frog_legendary",
+			"table": "frog",
+			"rarity": "legendary",
+			"name": "Frog Bucket Hat",
+			"description": "Cute. Wear it!",
+			"slot": "hat",
+			"style": "bucket_hat",
+			"colour": "#5fa84a"
+		},
+		{
+			"id": "frog_legendary2",
+			"table": "frog",
+			"rarity": "legendary",
+			"name": "Pond Hoodie",
+			"description": "Green, damp and cosy.",
+			"slot": "top",
+			"style": "hoodie",
+			"colour": "#4f8f5a",
+			"emblem": "lilypad"
+		},
+		{
+			"id": "fox_common",
+			"table": "fox",
+			"rarity": "common",
+			"name": "Chip",
+			"description": "Found behind the chip shop. Still warm."
+		},
+		{
+			"id": "fox_rare",
+			"table": "fox",
+			"rarity": "rare",
+			"name": "Lost Glove",
+			"description": "Someone will be missing this."
+		},
+		{
+			"id": "fox_epic",
+			"table": "fox",
+			"rarity": "epic",
+			"name": "Hen's Egg",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "fox_legendary",
+			"table": "fox",
+			"rarity": "legendary",
+			"name": "Fox Slippers",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "slippers",
+			"colour": "#e07b39"
+		},
+		{
+			"id": "fox_legendary2",
+			"table": "fox",
+			"rarity": "legendary",
+			"name": "Fox Scarf",
+			"description": "Bushy and orange.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#e07b39"
+		},
+		{
+			"id": "parakeet_common",
+			"table": "parakeet",
+			"rarity": "common",
+			"name": "Sunflower Seed",
+			"description": "A crunchy little snack."
+		},
+		{
+			"id": "parakeet_rare",
+			"table": "parakeet",
+			"rarity": "rare",
+			"name": "Bottle Cap",
+			"description": "Shiny! It had to have it."
+		},
+		{
+			"id": "parakeet_epic",
+			"table": "parakeet",
+			"rarity": "epic",
+			"name": "Little Mirror",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "parakeet_legendary",
+			"table": "parakeet",
+			"rarity": "legendary",
+			"name": "Parrot Cape",
+			"description": "",
+			"slot": "top",
+			"style": "cape",
+			"colour": "#3cb371",
+			"emblem": "feather_colour"
+		},
+		{
+			"id": "parakeet_legendary2",
+			"table": "parakeet",
+			"rarity": "legendary",
+			"name": "Feather Mittens",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#3cb371"
+		},
+		{
+			"id": "spider_common",
+			"table": "spider",
+			"rarity": "common",
+			"name": "Dewdrop",
+			"description": "Caught on a web at sunrise."
+		},
+		{
+			"id": "spider_rare",
+			"table": "spider",
+			"rarity": "rare",
+			"name": "Fly",
+			"description": "Wrapped up for later. Lovely."
+		},
+		{
+			"id": "spider_epic",
+			"table": "spider",
+			"rarity": "epic",
+			"name": "Dewdrop Web",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "spider_legendary",
+			"table": "spider",
+			"rarity": "legendary",
+			"name": "Spooky Wand",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "wand",
+			"colour": "#3b2f4a"
+		},
+		{
+			"id": "spider_legendary2",
+			"table": "spider",
+			"rarity": "legendary",
+			"name": "Silk Gloves",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#ecebe6"
+		},
+		{
+			"id": "hyrax_common",
+			"table": "hyrax",
+			"rarity": "common",
+			"name": "Smooth Stone",
+			"description": "Warm from sunbathing all day."
+		},
+		{
+			"id": "hyrax_rare",
+			"table": "hyrax",
+			"rarity": "rare",
+			"name": "Dry Leaf",
+			"description": "Crunchy. Makes a nice sound."
+		},
+		{
+			"id": "hyrax_epic",
+			"table": "hyrax",
+			"rarity": "epic",
+			"name": "Warm Stone",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "hyrax_legendary",
+			"table": "hyrax",
+			"rarity": "legendary",
+			"name": "Desert Sandals",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "sandals",
+			"colour": "#d8b07a"
+		},
+		{
+			"id": "hyrax_legendary2",
+			"table": "hyrax",
+			"rarity": "legendary",
+			"name": "Desert Tee",
+			"description": "Sandy coloured and breezy.",
+			"slot": "top",
+			"style": "tee",
+			"colour": "#d8b07a",
+			"emblem": "oasis"
+		},
+		{
+			"id": "lizard_common",
+			"table": "lizard",
+			"rarity": "common",
+			"name": "Sand Dollar",
+			"description": "Not real money, sadly."
+		},
+		{
+			"id": "lizard_rare",
+			"table": "lizard",
+			"rarity": "rare",
+			"name": "Shed Skin",
+			"description": "A little bit gross. A little bit cool."
+		},
+		{
+			"id": "lizard_epic",
+			"table": "lizard",
+			"rarity": "epic",
+			"name": "Shed Skin",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "lizard_legendary",
+			"table": "lizard",
+			"rarity": "legendary",
+			"name": "Frill Collar",
+			"description": "Like a mane for a lizard. Look at it!",
+			"slot": "neckwear",
+			"style": "collar",
+			"colour": "#d9822b"
+		},
+		{
+			"id": "lizard_legendary2",
+			"table": "lizard",
+			"rarity": "legendary",
+			"name": "Scale Ring",
+			"description": "Shimmers in the sun.",
+			"slot": "gloves",
+			"style": "ring",
+			"colour": "#5aa88a"
+		},
+		{
+			"id": "snake_common",
+			"table": "snake",
+			"rarity": "common",
+			"name": "Pebble",
+			"description": "A lovely smooth oval pebble. Very nice."
+		},
+		{
+			"id": "snake_rare",
+			"table": "snake",
+			"rarity": "rare",
+			"name": "Rattle",
+			"description": "Shake it. Go on."
+		},
+		{
+			"id": "snake_epic",
+			"table": "snake",
+			"rarity": "epic",
+			"name": "Desert Rose",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "snake_legendary",
+			"table": "snake",
+			"rarity": "legendary",
+			"name": "Charmer's Wand",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "wand",
+			"colour": "#d9a441"
+		},
+		{
+			"id": "snake_legendary2",
+			"table": "snake",
+			"rarity": "legendary",
+			"name": "Snake Scarf",
+			"description": "Looks like a friendly snake is giving your neck a hug.",
+			"slot": "neckwear",
+			"style": "necklace",
+			"colour": "#7fae5a"
+		},
+		{
+			"id": "monkey_common",
+			"table": "monkey",
+			"rarity": "common",
+			"name": "Banana",
+			"description": "The classic. Slightly bruised."
+		},
+		{
+			"id": "monkey_rare",
+			"table": "monkey",
+			"rarity": "rare",
+			"name": "Coconut",
+			"description": "Plucked from a palm tree, crack it open and enjoy!"
+		},
+		{
+			"id": "monkey_epic",
+			"table": "monkey",
+			"rarity": "epic",
+			"name": "Banana Bunch",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "monkey_legendary",
+			"table": "monkey",
+			"rarity": "legendary",
+			"name": "Grip Gloves",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#6b4c38"
+		},
+		{
+			"id": "monkey_legendary2",
+			"table": "monkey",
+			"rarity": "legendary",
+			"name": "Vine Sandals",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "sandals",
+			"colour": "#5a8f3a"
+		},
+		{
+			"id": "gorilla_common",
+			"table": "gorilla",
+			"rarity": "common",
+			"name": "Bamboo Shoot",
+			"description": "Crunchy and fresh."
+		},
+		{
+			"id": "gorilla_rare",
+			"table": "gorilla",
+			"rarity": "rare",
+			"name": "Big Leaf",
+			"description": "Works as an umbrella."
+		},
+		{
+			"id": "gorilla_epic",
+			"table": "gorilla",
+			"rarity": "epic",
+			"name": "Bamboo Shoot",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "gorilla_legendary",
+			"table": "gorilla",
+			"rarity": "legendary",
+			"name": "Jungle Staff",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "staff",
+			"colour": "#5a8f3a",
+			"detail": "vines",
+			"accent": "#4f9a3a"
+		},
+		{
+			"id": "gorilla_legendary2",
+			"table": "gorilla",
+			"rarity": "legendary",
+			"name": "Jungle Jumper",
+			"description": "Big, warm and green.",
+			"slot": "top",
+			"style": "jumper",
+			"colour": "#4f7a3a",
+			"emblem": "tree"
+		},
+		{
+			"id": "tiger_common",
+			"table": "tiger",
+			"rarity": "common",
+			"name": "Mango",
+			"description": "Ripe and very sticky."
+		},
+		{
+			"id": "tiger_rare",
+			"table": "tiger",
+			"rarity": "rare",
+			"name": "Orchid",
+			"description": "A rare flower from deep in the jungle."
+		},
+		{
+			"id": "tiger_epic",
+			"table": "tiger",
+			"rarity": "epic",
+			"name": "Striped Pebble",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "tiger_legendary",
+			"table": "tiger",
+			"rarity": "legendary",
+			"name": "Tiger Paws",
+			"description": "Big big paws. Fuzzy and warm.",
+			"slot": "gloves",
+			"style": "paws",
+			"colour": "#e8892c",
+			"pattern": "stripes",
+			"detail": "plain_back"
+		},
+		{
+			"id": "tiger_legendary2",
+			"table": "tiger",
+			"rarity": "legendary",
+			"name": "Stripy Scarf",
+			"description": "Orange and black. Wear it to tea.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#e8892c",
+			"pattern": "stripes"
+		},
+		{
+			"id": "giraffe_common",
+			"table": "giraffe",
+			"rarity": "common",
+			"name": "Acacia Leaf",
+			"description": "From the very top of the tree."
+		},
+		{
+			"id": "giraffe_rare",
+			"table": "giraffe",
+			"rarity": "rare",
+			"name": "Long Twig",
+			"description": "Whoops- this isn't edible!"
+		},
+		{
+			"id": "giraffe_epic",
+			"table": "giraffe",
+			"rarity": "epic",
+			"name": "Acacia Sprig",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "giraffe_legendary",
+			"table": "giraffe",
+			"rarity": "legendary",
+			"name": "Tall Cane",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "cane",
+			"colour": "#c9a46a",
+			"detail": "giraffe"
+		},
+		{
+			"id": "giraffe_legendary2",
+			"table": "giraffe",
+			"rarity": "legendary",
+			"name": "Spotty Tee",
+			"description": "Patches all over, helps you blend in.",
+			"slot": "top",
+			"style": "tee",
+			"colour": "#e2b45a",
+			"pattern": "patches"
+		},
+		{
+			"id": "elephant_common",
+			"table": "elephant",
+			"rarity": "common",
+			"name": "Peanut",
+			"description": "Small, but a lovely thought."
+		},
+		{
+			"id": "elephant_rare",
+			"table": "elephant",
+			"rarity": "rare",
+			"name": "Water Lily",
+			"description": "Plucked from the watering hole."
+		},
+		{
+			"id": "elephant_epic",
+			"table": "elephant",
+			"rarity": "epic",
+			"name": "Peanut Sack",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "elephant_legendary",
+			"table": "elephant",
+			"rarity": "legendary",
+			"name": "Safari Cane",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "cane",
+			"colour": "#c8a26a"
+		},
+		{
+			"id": "elephant_legendary2",
+			"table": "elephant",
+			"rarity": "legendary",
+			"name": "Elephant Jumper",
+			"description": "Roomy and cosy.",
+			"slot": "top",
+			"style": "hoodie",
+			"colour": "#8e97a6",
+			"emblem": "elephant"
+		},
+		{
+			"id": "rhino_common",
+			"table": "rhino",
+			"rarity": "common",
+			"name": "Mud Ball",
+			"description": "Keeps the sun off. Apparently."
+		},
+		{
+			"id": "rhino_rare",
+			"table": "rhino",
+			"rarity": "rare",
+			"name": "Oxpecker Feather",
+			"description": "From its little bird friend."
+		},
+		{
+			"id": "rhino_epic",
+			"table": "rhino",
+			"rarity": "epic",
+			"name": "Mud Ball",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "rhino_legendary",
+			"table": "rhino",
+			"rarity": "legendary",
+			"name": "Stomping Boots",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "boots",
+			"colour": "#7d7f86"
+		},
+		{
+			"id": "rhino_legendary2",
+			"table": "rhino",
+			"rarity": "legendary",
+			"name": "Armoured Mittens",
+			"description": "Tough as anything.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#7d7f86",
+			"detail": "spike"
+		},
+		{
+			"id": "leopard_common",
+			"table": "leopard",
+			"rarity": "common",
+			"name": "Thorn",
+			"description": "Pulled out of a paw. Ouch."
+		},
+		{
+			"id": "leopard_rare",
+			"table": "leopard",
+			"rarity": "rare",
+			"name": "Spotted Feather",
+			"description": "Snatched mid-air."
+		},
+		{
+			"id": "leopard_epic",
+			"table": "leopard",
+			"rarity": "epic",
+			"name": "Spotted Leaf",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "leopard_legendary",
+			"table": "leopard",
+			"rarity": "legendary",
+			"name": "Leopard Cape",
+			"description": "",
+			"slot": "top",
+			"style": "cape",
+			"colour": "#d9a441",
+			"pattern": "spots"
+		},
+		{
+			"id": "leopard_legendary2",
+			"table": "leopard",
+			"rarity": "legendary",
+			"name": "Spotted Trainers",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "trainers",
+			"pattern": "spots",
+			"colour": "#e0b04a"
+		},
+		{
+			"id": "lion_common",
+			"table": "lion",
+			"rarity": "common",
+			"name": "Golden Grass",
+			"description": "A tuft from the savanna."
+		},
+		{
+			"id": "lion_rare",
+			"table": "lion",
+			"rarity": "rare",
+			"name": "Lion's Tooth",
+			"description": "Wobbly. It fell out on its own."
+		},
+		{
+			"id": "lion_epic",
+			"table": "lion",
+			"rarity": "epic",
+			"name": "Mane Tuft",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "lion_legendary",
+			"table": "lion",
+			"rarity": "legendary",
+			"name": "Lion King Crown",
+			"description": "Everything the light touches belongs to you now.",
+			"slot": "hat",
+			"style": "crown",
+			"gems": false,
+			"detail": "paw"
+		},
+		{
+			"id": "lion_legendary2",
+			"table": "lion",
+			"rarity": "legendary",
+			"name": "Lion Paws",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "paws",
+			"colour": "#d9a441",
+			"detail": "plain_back"
+		},
+		{
+			"id": "eagle_common",
+			"table": "eagle",
+			"rarity": "common",
+			"name": "Snowy Twig",
+			"description": "Brought down from the mountain."
+		},
+		{
+			"id": "eagle_rare",
+			"table": "eagle",
+			"rarity": "rare",
+			"name": "Eagle Feather",
+			"description": "Long, brown and very proud."
+		},
+		{
+			"id": "eagle_epic",
+			"table": "eagle",
+			"rarity": "epic",
+			"name": "Eagle Egg",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "eagle_legendary",
+			"table": "eagle",
+			"rarity": "legendary",
+			"name": "Falconry Glove",
+			"description": "Tough and thick. Hold your hand out and it'll come and land.",
+			"slot": "gloves",
+			"style": "falconry_glove",
+			"colour": "#8a5a3a"
+		},
+		{
+			"id": "eagle_legendary2",
+			"table": "eagle",
+			"rarity": "legendary",
+			"name": "Mountain Cape",
+			"description": "Sweeps in the wind.",
+			"slot": "top",
+			"style": "cape",
+			"colour": "#6b5440",
+			"emblem": "mountain"
+		},
+		{
+			"id": "red_panda_common",
+			"table": "red_panda",
+			"rarity": "common",
+			"name": "Cherry",
+			"description": "A little sour. Still tasty."
+		},
+		{
+			"id": "red_panda_rare",
+			"table": "red_panda",
+			"rarity": "rare",
+			"name": "Blossom",
+			"description": "A pink petal from the tree."
+		},
+		{
+			"id": "red_panda_epic",
+			"table": "red_panda",
+			"rarity": "epic",
+			"name": "Cherry Bundle",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "red_panda_legendary",
+			"table": "red_panda",
+			"rarity": "legendary",
+			"name": "Blossom Branch",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "staff",
+			"colour": "#f6c6d4",
+			"detail": "vines",
+			"accent": "#ee8fb0"
+		},
+		{
+			"id": "red_panda_legendary2",
+			"table": "red_panda",
+			"rarity": "legendary",
+			"name": "Bamboo Stick",
+			"description": "Light and strong.",
+			"slot": "walking_stick",
+			"style": "stick",
+			"colour": "#a8c464",
+			"detail": "bamboo"
+		},
+		{
+			"id": "mammoth_common",
+			"table": "mammoth",
+			"rarity": "common",
+			"name": "Woolly Tuft",
+			"description": "A tuft of thick, warm mammoth fur."
+		},
+		{
+			"id": "mammoth_rare",
+			"table": "mammoth",
+			"rarity": "rare",
+			"name": "Ice Chunk",
+			"description": "Something old is frozen inside. Probably."
+		},
+		{
+			"id": "mammoth_epic",
+			"table": "mammoth",
+			"rarity": "epic",
+			"name": "Ancient Tooth",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "mammoth_legendary",
+			"table": "mammoth",
+			"rarity": "legendary",
+			"name": "Tusk Cane",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "cane",
+			"colour": "#f5f0e6"
+		},
+		{
+			"id": "mammoth_legendary2",
+			"table": "mammoth",
+			"rarity": "legendary",
+			"name": "Woolly Scarf",
+			"description": "Knitted from shed mammoth fur. Very cosy.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#8a5a3a"
+		},
+		{
+			"id": "fish_common",
+			"table": "fish",
+			"rarity": "common",
+			"name": "Sea Glass",
+			"description": "Smoothed by the waves. Glows green in the light."
+		},
+		{
+			"id": "fish_rare",
+			"table": "fish",
+			"rarity": "rare",
+			"name": "Pearl",
+			"description": "Found in an oyster that didn't mind sharing."
+		},
+		{
+			"id": "fish_epic",
+			"table": "fish",
+			"rarity": "epic",
+			"name": "Message in a Bottle",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "fish_legendary",
+			"table": "fish",
+			"rarity": "legendary",
+			"name": "Fin Flippers",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "flippers",
+			"colour": "#ff9a3c"
+		},
+		{
+			"id": "fish_legendary2",
+			"table": "fish",
+			"rarity": "legendary",
+			"name": "Bubble Wand",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "wand",
+			"colour": "#7fd3e8"
+		},
+		{
+			"id": "crab_common",
+			"table": "crab",
+			"rarity": "common",
+			"name": "Sand Dollar",
+			"description": "Not accepted in shops, sadly."
+		},
+		{
+			"id": "crab_rare",
+			"table": "crab",
+			"rarity": "rare",
+			"name": "Hermit Shell",
+			"description": "Someone moved out. Lots of room."
+		},
+		{
+			"id": "crab_epic",
+			"table": "crab",
+			"rarity": "epic",
+			"name": "Sunken Coin",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "crab_legendary",
+			"table": "crab",
+			"rarity": "legendary",
+			"name": "Claw Mitts",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#d9573a",
+			"detail": "claw"
+		},
+		{
+			"id": "crab_legendary2",
+			"table": "crab",
+			"rarity": "legendary",
+			"name": "Beach Sandals",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "sandals",
+			"colour": "#e0b36a"
+		},
+		{
+			"id": "whale_common",
+			"table": "whale",
+			"rarity": "common",
+			"name": "Krill Cluster",
+			"description": "A whale's favourite snack. Very small."
+		},
+		{
+			"id": "whale_rare",
+			"table": "whale",
+			"rarity": "rare",
+			"name": "Barnacle",
+			"description": "Hitched a ride for a thousand miles."
+		},
+		{
+			"id": "whale_epic",
+			"table": "whale",
+			"rarity": "epic",
+			"name": "Song Shell",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "whale_legendary",
+			"table": "whale",
+			"rarity": "legendary",
+			"name": "Wave Wellies",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "wellies",
+			"colour": "#4a76a8"
+		},
+		{
+			"id": "whale_legendary2",
+			"table": "whale",
+			"rarity": "legendary",
+			"name": "Barnacle Boots",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "boots",
+			"colour": "#6d7b86"
+		},
+		{
+			"id": "pterodactyl_common",
+			"table": "pterodactyl",
+			"rarity": "common",
+			"name": "Sea Snack",
+			"description": "A little fish, caught on the wing."
+		},
+		{
+			"id": "pterodactyl_rare",
+			"table": "pterodactyl",
+			"rarity": "rare",
+			"name": "Clifftop Pebble",
+			"description": "Smooth from a thousand years of wind."
+		},
+		{
+			"id": "pterodactyl_epic",
+			"table": "pterodactyl",
+			"rarity": "epic",
+			"name": "Fossil Wing",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "pterodactyl_legendary",
+			"table": "pterodactyl",
+			"rarity": "legendary",
+			"name": "Crest Cap",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "hat",
+			"style": "witch",
+			"colour": "#e2a33a"
+		},
+		{
+			"id": "pterodactyl_legendary2",
+			"table": "pterodactyl",
+			"rarity": "legendary",
+			"name": "Wing Cape",
+			"description": "Leathery, and very good in a breeze.",
+			"slot": "top",
+			"style": "cape",
+			"colour": "#9a5a3a"
+		},
+		{
+			"id": "triceratops_common",
+			"table": "triceratops",
+			"rarity": "common",
+			"name": "Fern Frond",
+			"description": "Breakfast, lunch and dinner."
+		},
+		{
+			"id": "triceratops_rare",
+			"table": "triceratops",
+			"rarity": "rare",
+			"name": "Horn Tip",
+			"description": "Found by a very proud triceratops."
+		},
+		{
+			"id": "triceratops_epic",
+			"table": "triceratops",
+			"rarity": "epic",
+			"name": "Frill Fragment",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "triceratops_legendary",
+			"table": "triceratops",
+			"rarity": "legendary",
+			"name": "Three-Horn Helm",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "hat",
+			"style": "antlers",
+			"colour": "#efe6d0"
+		},
+		{
+			"id": "triceratops_legendary2",
+			"table": "triceratops",
+			"rarity": "legendary",
+			"name": "Frill Mittens",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "gloves",
+			"style": "mittens",
+			"colour": "#c9783a"
+		},
+		{
+			"id": "stegosaurus_common",
+			"table": "stegosaurus",
+			"rarity": "common",
+			"name": "Cycad Cone",
+			"description": "Crunchy. Probably."
+		},
+		{
+			"id": "stegosaurus_rare",
+			"table": "stegosaurus",
+			"rarity": "rare",
+			"name": "Back Plate",
+			"description": "It fell off. It grows back."
+		},
+		{
+			"id": "stegosaurus_epic",
+			"table": "stegosaurus",
+			"rarity": "epic",
+			"name": "Tail Spike",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "stegosaurus_legendary",
+			"table": "stegosaurus",
+			"rarity": "legendary",
+			"name": "Plated Hoodie",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "top",
+			"style": "hoodie",
+			"colour": "#6f9474"
+		},
+		{
+			"id": "stegosaurus_legendary2",
+			"table": "stegosaurus",
+			"rarity": "legendary",
+			"name": "Spiked Collar",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "neckwear",
+			"style": "collar",
+			"colour": "#d06a3a"
+		},
+		{
+			"id": "diplodocus_common",
+			"table": "diplodocus",
+			"rarity": "common",
+			"name": "Treetop Leaves",
+			"description": "From higher up than you can reach."
+		},
+		{
+			"id": "diplodocus_rare",
+			"table": "diplodocus",
+			"rarity": "rare",
+			"name": "Gizzard Stone",
+			"description": "Swallowed to help with digestion. Rinsed since."
+		},
+		{
+			"id": "diplodocus_epic",
+			"table": "diplodocus",
+			"rarity": "epic",
+			"name": "Giant Footprint",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "diplodocus_legendary",
+			"table": "diplodocus",
+			"rarity": "legendary",
+			"name": "Long Neck Scarf",
+			"description": "Very, very long.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#8fa2b0"
+		},
+		{
+			"id": "diplodocus_legendary2",
+			"table": "diplodocus",
+			"rarity": "legendary",
+			"name": "Long-Neck Staff",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "walking_stick",
+			"style": "staff",
+			"colour": "#8fa2b0"
+		},
+		{
+			"id": "t_rex_common",
+			"table": "t_rex",
+			"rarity": "common",
+			"name": "Fossil Bone",
+			"description": "Old. Very old."
+		},
+		{
+			"id": "t_rex_rare",
+			"table": "t_rex",
+			"rarity": "rare",
+			"name": "Amber Drop",
+			"description": "There is something inside."
+		},
+		{
+			"id": "t_rex_epic",
+			"table": "t_rex",
+			"rarity": "epic",
+			"name": "Dinosaur Egg",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "t_rex_legendary",
+			"table": "t_rex",
+			"rarity": "legendary",
+			"name": "Tiny Claws",
+			"description": "Short sleeves recommended.",
+			"slot": "gloves",
+			"style": "paws",
+			"colour": "#6b7f42"
+		},
+		{
+			"id": "t_rex_legendary2",
+			"table": "t_rex",
+			"rarity": "legendary",
+			"name": "Stomping Boots",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "boots",
+			"colour": "#4a5a32"
+		},
+		{
+			"id": "skeleton_dog_common",
+			"table": "skeleton_dog",
+			"rarity": "common",
+			"name": "Spare Rib",
+			"description": "Fell out. Whoops."
+		},
+		{
+			"id": "skeleton_dog_rare",
+			"table": "skeleton_dog",
+			"rarity": "rare",
+			"name": "Glow Lantern",
+			"description": "Lights the way home."
+		},
+		{
+			"id": "skeleton_dog_epic",
+			"table": "skeleton_dog",
+			"rarity": "epic",
+			"name": "Glow Bone",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "skeleton_dog_legendary",
+			"table": "skeleton_dog",
+			"rarity": "legendary",
+			"name": "Witch's Hat",
+			"description": "",
+			"slot": "hat",
+			"style": "witch",
+			"colour": "#3b2f4a"
+		},
+		{
+			"id": "skeleton_dog_legendary2",
+			"table": "skeleton_dog",
+			"rarity": "legendary",
+			"name": "Bone Necklace",
+			"description": " Rattles a bit.",
+			"slot": "neckwear",
+			"style": "necklace",
+			"colour": "#efe8d8"
+		},
+		{
+			"id": "reindeer_common",
+			"table": "reindeer",
+			"rarity": "common",
+			"name": "Tangerine",
+			"description": "Saved from a snowman."
+		},
+		{
+			"id": "reindeer_rare",
+			"table": "reindeer",
+			"rarity": "rare",
+			"name": "Sleigh Bell",
+			"description": "Jingles when you shake it."
+		},
+		{
+			"id": "reindeer_epic",
+			"table": "reindeer",
+			"rarity": "epic",
+			"name": "Sleigh Bell",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "reindeer_legendary",
+			"table": "reindeer",
+			"rarity": "legendary",
+			"name": "Antler Headband",
+			"description": "All you need is a red nose to guide your way.",
+			"slot": "hat",
+			"style": "antlers",
+			"colour": "#8a5a3a"
+		},
+		{
+			"id": "reindeer_legendary2",
+			"table": "reindeer",
+			"rarity": "legendary",
+			"name": "Festive Jumper",
+			"description": "Itchy but worth it.",
+			"slot": "top",
+			"style": "jumper",
+			"colour": "#b8322e",
+			"emblem": "snowflake",
+			"trim": "#2f7a46"
+		},
+		{
+			"id": "easter_egg_common",
+			"table": "easter_egg",
+			"rarity": "common",
+			"name": "Chocolate Coin",
+			"description": "Melts if you hold it too long."
+		},
+		{
+			"id": "easter_egg_rare",
+			"table": "easter_egg",
+			"rarity": "rare",
+			"name": "Painted Shell",
+			"description": "Someone took their time on this."
+		},
+		{
+			"id": "easter_egg_epic",
+			"table": "easter_egg",
+			"rarity": "epic",
+			"name": "Chocolate Coin",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "easter_egg_legendary",
+			"table": "easter_egg",
+			"rarity": "legendary",
+			"name": "Spring Trainers",
+			"description": "A placeholder for Joe to rename.",
+			"slot": "shoes",
+			"style": "trainers",
+			"colour": "#a8d8b0"
+		},
+		{
+			"id": "easter_egg_legendary2",
+			"table": "easter_egg",
+			"rarity": "legendary",
+			"name": "Spring Scarf",
+			"description": "Pastel and light.",
+			"slot": "neckwear",
+			"style": "scarf",
+			"colour": "#a8d8b0"
+		},
+		{
+			"id": "birthday_cake_common",
+			"table": "birthday_cake",
+			"rarity": "common",
+			"name": "Candle",
+			"description": "Make a wish. You've earned it."
+		},
+		{
+			"id": "birthday_cake_rare",
+			"table": "birthday_cake",
+			"rarity": "rare",
+			"name": "Party Popper",
+			"description": "Pop!"
+		},
+		{
+			"id": "birthday_cake_epic",
+			"table": "birthday_cake",
+			"rarity": "epic",
+			"name": "Candle Stub",
+			"description": "A placeholder for Joe to rename."
+		},
+		{
+			"id": "birthday_cake_legendary",
+			"table": "birthday_cake",
+			"rarity": "legendary",
+			"name": "Birthday Crown",
+			"description": "A birthday crown for a dedicated worker.",
+			"slot": "hat",
+			"style": "crown"
+		},
+		{
+			"id": "birthday_cake_legendary2",
+			"table": "birthday_cake",
+			"rarity": "legendary",
+			"name": "Party Bow Tie",
+			"description": "Very dapper, very colourful.",
+			"slot": "neckwear",
+			"style": "bowtie",
+			"colour": "#e0559a"
+		},
+		{
+			"id": "bunny_ears",
+			"table": "holiday",
+			"rarity": "legendary",
+			"name": "Bunny Ears",
+			"description": "A present for opening the app at Easter.",
+			"slot": "hat",
+			"style": "bunny_ears",
+			"colour": "#f3e6ea"
+		},
+		{
+			"id": "party_hat",
+			"table": "holiday",
+			"rarity": "legendary",
+			"name": "Party Hat",
+			"description": "A present for opening the app on your birthday.",
+			"slot": "hat",
+			"style": "party",
+			"colour": "#e0559a"
+		},
+		{
+			"id": "pumpkin_head",
+			"table": "holiday",
+			"rarity": "legendary",
+			"name": "Pumpkin Head",
+			"description": "A present for opening the app on Halloween.",
+			"slot": "hat",
+			"style": "pumpkin",
+			"colour": "#e8812c"
+		},
+		{
+			"id": "tree_costume",
+			"table": "holiday",
+			"rarity": "legendary",
+			"name": "Christmas Tree Costume",
+			"description": "A present for opening the app at Christmas.",
+			"slot": "top",
+			"style": "tree",
+			"colour": "#3f7d45"
+		}
 	]
 }

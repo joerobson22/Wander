@@ -23,11 +23,13 @@ extends Resource
 @export_range(0.0, 3.0, 0.05, "suffix:s") var leave_fade := 0.34
 ## Your pet walking over to its place on the path.
 @export_range(0.0, 5.0, 0.05, "suffix:s") var pet_to_path := 0.9
-## You walking in from the left to join it.
+## You walking in from the left to join it (or to just behind it, for one
+## you ride).
 @export_range(0.0, 5.0, 0.05, "suffix:s") var walk_in := 1.6
-## The lead appearing.
-@export_range(0.0, 3.0, 0.05, "suffix:s") var lead_in := 0.35
-## The pause, once the lead's on, before you set off together.
+## Hopping up onto a big animal's back, once you've walked up behind it.
+@export_range(0.0, 3.0, 0.05, "suffix:s") var hop_on := 0.5
+## The pause, once you're by your pet (or on its back), before you set off
+## together.
 @export_range(0.0, 5.0, 0.05, "suffix:s") var set_off_wait := 1.0
 ## The scenery getting up to walking speed.
 @export_range(0.0, 5.0, 0.05, "suffix:s") var speed_up := 0.8
@@ -35,8 +37,8 @@ extends Resource
 @export_range(0.0, 60.0, 1.0, "suffix:px") var drop := 14.0
 ## Typing out the encouragement: each letter, and the extra pause at each
 ## space between words.
-@export_range(0.0, 0.5, 0.005, "suffix:s") var type_letter := 0.045
-@export_range(0.0, 1.0, 0.01, "suffix:s") var type_space := 0.16
+@export_range(0.0, 0.5, 0.005, "suffix:s") var type_letter := 0.028
+@export_range(0.0, 1.0, 0.01, "suffix:s") var type_space := 0.06
 ## How often the encouragement changes, in minutes of focus.
 @export_range(1, 120, 1, "suffix:min") var quote_every := 10
 

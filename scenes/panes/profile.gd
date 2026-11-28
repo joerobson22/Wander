@@ -1,8 +1,8 @@
 extends Pane
 ## Your profile, above the focus screen. One card at the top: your
 ## character head to toe on the left (the pencil changes how they look),
-## with your level badge in the bottom left and your XP filling a bar along
-## the bottom (tap the badge for everything levelling up unlocks). On the
+## with your level badge in the bottom left and your XP filling a bar up
+## the left edge (tap the badge for everything levelling up unlocks). On the
 ## right, your details at the top and your gift shelf at the bottom, with a
 ## pencil to arrange it. Under the card, as many of your best achievements
 ## as fit; "See all" lists every one. It all fits the screen without scrolling. The
@@ -39,16 +39,20 @@ func build() -> void:
 
 
 ## The character, with a pencil in the corner to change how they look. Your
-## level badge sits in the bottom left with your XP filling a bar along the
-## bottom; under the pointer the badge grows from its centre, turns a shade
+## level badge sits in the bottom left, over your XP filling a bar from the
+## bottom up the frame's left edge; under the pointer the badge grows from its centre, turns a shade
 ## lighter and shines, and tapping it shows every reward levelling up
 ## brings. It's as tall as the card.
 func _figure() -> Control:
-	var figure := UI.character_portrait({}, Vector2(220 if wide else 128, 0), false, UI.ACCENT_SOFT, 48.0)
+	var figure := UI.character_portrait({}, Vector2(220 if wide else 128, 0), false, UI.ACCENT_SOFT, 20.0)
 	var pencil := UI.round_button("edit", Text.t("profile.customise"), Customise.open, UI.SURFACE, UI.INK, 34)
 	figure.add_child(pencil)
 
 	var level := LevelBar.new(App.xp(), false, false)
+	# The XP bar runs up the frame's left edge, under the badge, filling
+	# from the bottom; the frame rounds its ends to its corners.
+	var bar := level.strip()
+	figure.add_child(bar)
 	figure.add_child(level)
 	var badge := level.badge()
 	badge.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -65,8 +69,11 @@ func _figure() -> Control:
 	figure.resized.connect(func():
 		pencil.size = pencil.get_combined_minimum_size()
 		pencil.position = Vector2(figure.size.x - pencil.size.x - 8, 8)
-		level.size = Vector2(figure.size.x - 16, level.get_combined_minimum_size().y)
-		level.position = Vector2(8, figure.size.y - level.size.y - 8))
+		bar.position = Vector2.ZERO
+		bar.size = Vector2(bar.custom_minimum_size.x, figure.size.y)
+		level.size = level.get_combined_minimum_size()
+		# The badge sits on the foot of the bar, covering its width.
+		level.position = Vector2(2, figure.size.y - level.size.y - 6))
 	return figure
 
 
@@ -80,18 +87,15 @@ static func _hover_badge(badge: Control, on: bool) -> void:
 	t.tween_property(badge, "self_modulate", Color(1.22, 1.22, 1.22) if on else Color.WHITE, Motion.time(HoverGrow.TIME))
 
 
-## Your name, where you study, when you joined and how long you've focused
+## Your name, when you joined and how long you've focused
 ## in all (every project, finished or not): small, at the top.
 func _details() -> Control:
 	var p := App.state.profile
 	var username := str(p.get("username", ""))
-	var school := str(p.get("institution", ""))
 	var joined := int(p.get("created_unix", 0))
 	return ProfileCard.details([
 		ProfileCard.field(Text.t("profile.username"), username if username != "" else Text.t("profile.username_empty"), username == "",
 			_edit.bind("username", Text.t("profile.username_prompt"), Text.t("profile.username_placeholder"), 24)),
-		ProfileCard.field(Text.t("profile.school"), school if school != "" else Text.t("profile.school_empty"), school == "",
-			_edit.bind("institution", Text.t("profile.school_prompt"), Text.t("profile.school_placeholder"), 60)),
 		ProfileCard.field(Text.t("profile.joined"), Stats.format_date(joined, App.tz_bias()) if joined > 0 else Text.t("profile.joined_today")),
 		_total_focus(),
 	])
@@ -124,7 +128,8 @@ func _shelf() -> Control:
 
 
 func _edit(key: String, title: String, placeholder: String, max_length: int) -> void:
-	Modal.prompt(title, str(App.state.profile.get(key, "")), placeholder, max_length).closed.connect(func(text):
+	# A username is one word.
+	Modal.prompt(title, str(App.state.profile.get(key, "")), placeholder, max_length, key != "username").closed.connect(func(text):
 		if text is String:
 			App.set_profile(key, text))
 
@@ -199,7 +204,7 @@ func _fill_settings(m: Modal) -> void:
 	UI.clear_of_bar(m.scroller(), room)
 
 
-## Whose account this is: their face, name and where they study, with Data
+## Whose account this is: their face and name, with Data
 ## (what's kept about you) and Log out on the right. The account stays on
 ## this device to log back into.
 func _account_row() -> Control:
@@ -212,9 +217,6 @@ func _account_row() -> Control:
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var username := str(App.state.profile.get("username", ""))
 	text.add_child(UI.trimmed(username if username != "" else Text.t("accounts.unnamed"), 16, UI.INK, false, 800))
-	var school := str(App.state.profile.get("institution", ""))
-	if school != "":
-		text.add_child(UI.trimmed(school, 13, UI.INK_SOFT, false, 600))
 	row.add_child(text)
 	var data := _small_button(Text.t("settings.data"), Legal.open_data, "quiet")
 	data.accessibility_name = Text.t("settings.data_name")

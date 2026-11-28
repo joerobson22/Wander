@@ -9,7 +9,7 @@ extends Control
 ## new one. Then the pet's name; swipe left and right through your pets,
 ## which stand on the path with their kind, time walked and adoption date
 ## underneath (the one in the middle walks on the spot), and tap one to head
-## out. At the bottom, the red bin rehomes that pet after a check, and the
+## out. At the bottom, the red bin deletes that pet after a check, and the
 ## sort menu on the right orders the pets. The × at the top left goes back
 ## home, and the paw at the top right switches to adopting a new pet: give
 ## it a name (filled in with its kind), scroll up and down through the
@@ -32,9 +32,6 @@ const PET_HEIGHT := 200.0
 const PLACE_BUTTON := 42
 const PLACE_GAP := 4
 const PLACE_PAD := 6
-## The bin: how much it grows under the pointer, and how long that takes.
-const BIN_GROW := 1.05
-const BIN_GROW_TIME := 0.2
 
 static func sorts() -> Array:
 	return [
@@ -175,10 +172,20 @@ func _on_new() -> void:
 ## The place picked: it opens on where you last focused (App.focus_place),
 ## and only changes when you pick one, or adopt a pet (to its home).
 ## Swiping between pets leaves it where it is.
+## A pet that can only walk in one place (a fish, a whale: the ocean)
+## walks there whatever was picked; the pick comes back for the next pet.
 func _place_id() -> String:
 	if _place == "":
 		_place = App.focus_place()
+	var only := _only_in(_current_pet())
+	if only != "" and App.can_walk_in(only):
+		return only
 	return _place if App.can_walk_in(_place) else "lake"
+
+
+## The one place pet `p` can walk in, or "" if it can walk anywhere.
+static func _only_in(p: PetData) -> String:
+	return str(Content.animal(p.animal_id).get("only_in", "")) if p else ""
 
 
 ## A place's name.
@@ -221,6 +228,7 @@ func _show_place(id: String) -> void:
 		_attach_front()
 		Audio.ambience(_scenery.ambience())
 		_layout()
+		_dress_pets()
 		return
 	_scenery = Scenery.new()
 	_scenery.biome = Content.biome(id)
@@ -241,6 +249,17 @@ func _show_place(id: String) -> void:
 				Motion.to(under, "front_tint:a", 0.0, Motion.style.place_fade)
 		Audio.ambience(_scenery.ambience())
 	_layout()
+	_dress_pets()
+
+
+## The pets wear the place's helmet (a diving one in the ocean, a space one
+## on the Moon), as they will on the walk.
+func _dress_pets() -> void:
+	if not is_instance_valid(_pets) or not is_instance_valid(_scenery):
+		return
+	var where := str(_scenery.biome.get("id", ""))
+	for j in mini(_pets.items.size(), _pet_list.size()):
+		(_pets.items[j].get_meta("view") as AnimalView).helmet = AnimalView.helmet_in(where, _pet_list[j].animal_id)
 
 
 ## Once `top` has fully faded in, the places under it go.
@@ -269,6 +288,14 @@ func _pick_place(id: String) -> void:
 		# Locked: it just wiggles. What unlocks it is on the level rewards.
 		Motion.wiggle(_places[id])
 		Audio.play("locked", 0.8, -8.0, "pop")
+		return
+	var pet := _current_pet()
+	var only := _only_in(pet)
+	if only != "" and id != only:
+		# A fish out of water: it wiggles, and says where this pet can go.
+		Motion.wiggle(_places[id])
+		Audio.play("locked", 0.8, -8.0, "pop")
+		Toast.show_text(Text.t("choose_focus.only_in", {"pet": pet.name, "where": Content.biome(only).get("where", "")}), "paw")
 		return
 	if id == _place_id():
 		return
@@ -324,7 +351,14 @@ func _fit_place_grid() -> void:
 	var count := _places.size()
 	var insets := UI.safe_insets(self)
 	var room: float = size.x - 32.0 - PLACE_PAD * 2.0 - float(insets["left"]) - float(insets["right"])
-	var fit := maxi(1, floori((room + PLACE_GAP) / float(PLACE_BUTTON + PLACE_GAP)))
+	# Two even rows on a phone: the buttons shrink a little (not below 36)
+	# rather than spill onto a third row.
+	var half := ceili(count / 2.0)
+	var side := clampf(floorf((room + PLACE_GAP) / half - PLACE_GAP), 36.0, float(PLACE_BUTTON))
+	for button in _places.values():
+		(button as Control).custom_minimum_size = Vector2(side, side)
+		(button as Control).get_node("Lock").position = Vector2(side - 19, side - 19)
+	var fit := maxi(1, floori((room + PLACE_GAP) / (side + PLACE_GAP)))
 	var rows := ceili(count / float(fit))
 	_place_grid.columns = maxi(1, ceili(count / float(maxi(rows, 1))))
 
@@ -333,11 +367,14 @@ func _fit_place_grid() -> void:
 ## under it (with `slide`; else it's simply there).
 func _refresh_places(slide: bool = false) -> void:
 	var current := _place_id()
+	var only := _only_in(_current_pet())
 	for id in _places:
 		var button: Button = _places[id]
 		var unlocked := App.is_unlocked("place", id)
 		var on: bool = id == current
-		var ink := UI.ACCENT if on else Color(UI.INK_SOFT, 1.0 if unlocked else 0.45)
+		# Faded: locked (under a padlock), or not a place this pet can go.
+		var open: bool = unlocked and (only == "" or id == only)
+		var ink := UI.ACCENT if on else Color(UI.INK_SOFT, 1.0 if open else 0.45)
 		button.get_node("Lock").visible = not unlocked
 		button.accessibility_name = _place_title(id) if unlocked else Text.t("choose_focus.place_locked_name", {"place": _place_title(id), "rule": Unlocks.describe(Content.unlock_rule("place", id))})
 		UI.style_button(button, Color.TRANSPARENT, ink, 14)
@@ -462,7 +499,7 @@ func _build_pick(select_id: String = "") -> void:
 	_left.disabled = _pet_list.is_empty()
 	# Nothing to sort with fewer than two pets.
 	_sort.visible = _pet_list.size() > 1
-	_set_icon(_left, "bin", Text.t("choose_focus.rehome_pet"))
+	_set_icon(_left, "bin", Text.t("choose_focus.delete_pet"))
 	if _pet_list.is_empty():
 		_words.add_child(_shadowed(UI.label(Text.t("choose_focus.no_pets_title"), 30, UI.ON_DARK, true, 600)))
 		var p := _shadowed(UI.label(Text.t("choose_focus.no_pets_body"), 15, UI.ON_DARK_SOFT, false, 700))
@@ -546,6 +583,13 @@ func _on_pet_changed(i: int) -> void:
 		"date": Stats.format_date(p.adopted_unix, App.tz_bias()),
 	})
 	Motion.pop(_pet_line, 0.04, 0.25)
+	# Swiping to a fish takes you to the ocean, and back again after.
+	if is_instance_valid(_scenery) and str(_scenery.biome.get("id", "")) != _place_id():
+		_show_place(_place_id())
+		_refresh_places(true)
+	elif is_instance_valid(_places.get(_place_id())):
+		_refresh_places()
+	_dress_pets()
 	_layout()
 
 
@@ -599,7 +643,7 @@ func _head_out(i: int, project: ProjectData) -> void:
 	move_child(view, _pick.get_index())
 	Motion.fade(stage, 0.0, Motion.style.leave_fade)
 	_scenery.front_gap = Vector2.ZERO
-	var spot := walk_spots(size, _scenery.path_y())
+	var spot := walk_spots(size, _scenery.path_y(), view.animal_id)
 	var to: Vector2 = spot["animal"]
 	var unit: float = spot["unit"]
 	var left := to.x < view.position.x - 1.0
@@ -621,23 +665,46 @@ func _head_out(i: int, project: ProjectData) -> void:
 
 
 ## Where the walk puts you and your pet on a `view` sized screen whose path
-## is at `feet`: {walker, animal, unit}. Shared with walk.gd, so heading out
-## ends exactly where the walk begins.
-static func walk_spots(view: Vector2, feet: float) -> Dictionary:
+## is at `feet`: {walker, animal, unit, seat}. Shared with walk.gd, so
+## heading out ends exactly where the walk begins. A big animal walks
+## further ahead, so its back end stays clear of you, but never so far that
+## its head leaves a narrow screen. One you ride (AnimalView.ridden) walks
+## in the middle of the screen instead: "walker" is then the spot just
+## behind it where you walk up to and hop on from, and "seat" where your
+## feet go once you're sitting on its back (Vector2.ZERO for the rest).
+static func walk_spots(view: Vector2, feet: float, animal_id: String = "") -> Dictionary:
 	var unit := minf(view.x, view.y) / 720.0
 	var x := view.x * (0.3 if view.x < view.y else 0.38)
-	return {"walker": Vector2(x, feet), "animal": Vector2(x + 170.0 * unit, feet + 4.0 * unit), "unit": unit}
+	var reach := AnimalView.reach(animal_id) if animal_id != "" else Vector2(50, 75)
+	var animal_feet := feet + 4.0 * unit
+	if animal_id != "" and AnimalView.ridden(animal_id):
+		# Its whole body in the middle of the screen...
+		var box := AnimalView.extent(animal_id)
+		var middle := view.x * 0.5 - (box.position.x + box.size.x * 0.5) * unit
+		# ...and you just behind its back end (or as near as a narrow
+		# screen leaves room for).
+		var behind := maxf(middle - (reach.x + 34.0) * unit, 44.0 * unit)
+		var animal := Vector2(middle, animal_feet)
+		var seat := animal + (AnimalView.saddle(animal_id) + Vector2(0, CharacterView.SEAT)) * unit
+		return {"walker": Vector2(behind, feet), "animal": animal, "unit": unit, "seat": seat}
+	# Its back end well clear of you (170 for a dog), its head kept on screen.
+	var at := minf(x + maxf(170.0, reach.x + 120.0) * unit, view.x - (reach.y + 18.0) * unit)
+	at = maxf(at, x + 170.0 * unit)
+	return {"walker": Vector2(x, feet), "animal": Vector2(at, animal_feet), "unit": unit, "seat": Vector2.ZERO}
 
 
 func _on_left() -> void:
 	var p := _pet_list[_pets.index]
-	Modal.confirm(Text.t("choose_focus.rehome_title", {"pet": p.name}),
-		Text.t("choose_focus.rehome_body", {"pet": p.name}),
-		Text.t("choose_focus.rehome"), "danger").closed.connect(func(ok):
+	Modal.confirm(Text.t("choose_focus.delete_title", {"pet": p.name}),
+		Text.t("choose_focus.delete_body", {"pet": p.name}),
+		Text.t("choose_focus.delete"), "danger").closed.connect(func(ok):
 			if ok:
 				var next := _neighbour_id(p.id)
-				App.rehome_pet(p.id)
-				Toast.show_text(Text.t("choose_focus.rehomed", {"pet": p.name}), "paw")
+				var taken := App.delete_pet(p.id)
+				Toast.show_action(Text.t("choose_focus.deleted", {"pet": p.name}), "bin", Text.t("common.undo"), func():
+					App.restore_pet(taken)
+					if is_inside_tree() and not _adopting:
+						_build_pick(p.id), "danger")
 				_build_pick(next))
 
 
@@ -658,7 +725,7 @@ func _neighbour_id(id: String) -> String:
 ## something to open.
 func _make_project_pill() -> Button:
 	var b := Button.new()
-	UI.style_button(b, UI.SURFACE, UI.INK, 999, true)
+	UI.style_button(b, UI.SURFACE, UI.INK, 999)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var sb: StyleBoxFlat = b.get_theme_stylebox(state)
 		sb.content_margin_left = 16
@@ -720,7 +787,8 @@ func _open_projects() -> void:
 	var scroll := UI.scroll_area()
 	# Exactly three rows tall, with a scroll bar beside them when there are
 	# more (the list glides, as every list does: SmoothScroll).
-	scroll.custom_minimum_size.y = PROJECT_ROW * PROJECTS_SHOWN + PROJECT_GAP * (PROJECTS_SHOWN - 1)
+	# (A few pixels more, so the bottom row's raised edge isn't cut off.)
+	scroll.custom_minimum_size.y = PROJECT_ROW * PROJECTS_SHOWN + PROJECT_GAP * (PROJECTS_SHOWN - 1) + 4
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
@@ -799,7 +867,7 @@ func _project_row(p: ProjectData, on: bool, m: Modal, busy: Array) -> SwipeRow:
 			row.spring_back()
 			return
 		busy[0] = true
-		await ProjectSwipes.act(direction, row, p.id, true, false)
+		await ProjectSwipes.act(direction, row, p.id)
 		busy[0] = false
 		if is_instance_valid(row) and row.is_inside_tree():
 			App.state_changed.emit())
@@ -819,6 +887,7 @@ func _new_project(m: Modal) -> void:
 	edit.max_length = 40
 	edit.custom_minimum_size.y = 50
 	m.body.add_child(edit)
+	TextGuard.attach(edit)
 	var create := func():
 		var title := edit.text.strip_edges()
 		if title == "":
@@ -894,6 +963,7 @@ func _build_adopt() -> void:
 
 	_pet_edit = _field(Text.t("choose_focus.name_pet_placeholder"), 24, 18)
 	v.add_child(_pet_edit)
+	TextGuard.attach(_pet_edit)
 	_pet_edit.text_changed.connect(func(_t): _name_is_default = false)
 	_pet_edit.text_submitted.connect(func(_t): _pet_edit.release_focus())
 
@@ -939,6 +1009,8 @@ func _build_adopt() -> void:
 		var a: Dictionary = Content.animals[i]
 		var open := App.is_unlocked("animal", a["id"])
 		items.append(_pet(a["id"], Content.animal_default_colours(a["id"]), 150.0, not open))
+		if _is_secret(a["id"]):
+			items[-1].accessibility_name = Text.t("choose_focus.secret_animal_name")
 		if open and first_open < 0:
 			first_open = i
 	_animals.changed.connect(_on_animal_changed)
@@ -965,7 +1037,9 @@ func _on_animal_changed(i: int) -> void:
 			view.colours = _draft.colours
 		elif not locked:
 			view.colours = Content.animal_default_colours(Content.animals[j]["id"])
-	_animal_title.text = a["name"]
+	# A secret animal (one that comes with a holiday) keeps its name and
+	# its looks hidden until you've unlocked it.
+	_animal_title.text = Text.t("choose_focus.secret_animal") if _is_secret(a["id"]) else a["name"]
 	if open:
 		_animal_hint.text = Text.t("choose_focus.scroll_animals")
 		_animal_hint.add_theme_color_override("font_color", UI.INK_FAINT)
@@ -990,7 +1064,7 @@ func _refresh_swatches() -> void:
 		var b := _swatches[k]
 		b.visible = k < parts.size()
 		var c := _draft.colours[k] if k < _draft.colours.size() else Color.WHITE
-		UI.style_button(b, c, UI.INK, 999, true)
+		UI.style_button(b, c, UI.INK, 999)
 		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb: StyleBoxFlat = b.get_theme_stylebox(state)
 			sb.set_border_width_all(3)
@@ -1004,8 +1078,10 @@ func _pick_colour(k: int) -> void:
 
 func _set_colour(c: Color, k: int) -> void:
 	_draft.colours[k] = c
+	# Assign the array again: the pixel rig only re-tints in the setter, so a
+	# redraw alone leaves the preview showing the old colours.
 	var view: AnimalView = _animals.items[_animals.index].get_meta("view")
-	view.queue_redraw()
+	view.colours = _draft.colours
 	_refresh_swatches()
 
 
@@ -1037,42 +1113,25 @@ func _style_top(on_form: bool) -> void:
 	for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
 		_close.add_theme_color_override(state, ink)
 	if on_form:
-		UI.style_button(_new, UI.SUCCESS, Color.WHITE, 999, true)
+		UI.style_button(_new, UI.SUCCESS, Color.WHITE, 999)
 		_new.icon = Icons.texture("check", 22, Color.WHITE, 3.0)
 	else:
-		UI.style_button(_new, UI.SURFACE, UI.INK, 999, true)
+		UI.style_button(_new, UI.SURFACE, UI.INK, 999)
 		_new.icon = Icons.texture("paw_add", 22, Color.WHITE, 2.4)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		(_new.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(0)
 
 
-## The bin that rehomes a pet: a round paper button like the others, with a
-## red bin and a red rim to say it's for something you can't undo. It eases a
-## little bigger under the pointer (no shade, so nothing jumps).
+## The bin that deletes a pet: a round paper button like the others, with a
+## red bin and a red rim to say it lets a pet go (Undo on the toast brings
+## it back). Like
+## every button it shades under the pointer and sinks when pressed.
 func _bin_button() -> Button:
-	var b := UI.round_button("bin", Text.t("choose_focus.rehome_pet"), _on_left, UI.SURFACE, UI.DANGER, 56, true)
-	var styles := UI.button_styles(UI.SURFACE, 999, true)
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		# Hovering keeps the resting look; only a press shades it.
-		var sb: StyleBoxFlat = (styles["pressed" if state in ["pressed", "hover_pressed"] else ("disabled" if state == "disabled" else "normal")] as StyleBoxFlat).duplicate()
-		if state == "focus":
-			sb = styles["focus"]
-		else:
-			sb.set_border_width_all(3)
-			sb.border_color = Color(UI.DANGER, sb.bg_color.a / maxf(UI.SURFACE.a, 0.01))
-		sb.set_content_margin_all(0)
-		b.add_theme_stylebox_override(state, sb)
-	b.set_meta("no_grow", true)
-	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
-	var grow := func(to: float):
-		if to > 1.0 and (b.disabled or App.touch_screen()):
-			return
-		b.pivot_offset = b.size * 0.5
-		var t := Motion.tween(b, "bin_grow")
-		t.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		t.tween_property(b, "scale", Vector2.ONE * to, Motion.time(BIN_GROW_TIME))
-	b.mouse_entered.connect(grow.bind(BIN_GROW))
-	b.mouse_exited.connect(grow.bind(1.0))
+	var b := UI.round_button("bin", Text.t("choose_focus.delete_pet"), _on_left, UI.SURFACE, UI.DANGER, 56)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(state)
+		sb.set_border_width_all(3)
+		sb.border_color = Color(UI.DANGER, sb.bg_color.a / maxf(UI.SURFACE.a, 0.01))
 	return b
 
 
@@ -1103,12 +1162,20 @@ func _set_icon(b: Button, icon: String, tip: String) -> void:
 	b.accessibility_name = tip
 
 
+## Whether an animal is still a secret: one you get for focusing over a
+## holiday, not yet unlocked. It shows as a black silhouette.
+static func _is_secret(id: String) -> bool:
+	return Content.unlock_rule("animal", id).has("holiday") and not App.is_unlocked("animal", id)
+
+
 ## An animal standing on a soft shadow, for the carousels. `locked` greys
-## it out under a padlock.
+## it out under a padlock; a secret one is a black silhouette.
 func _pet(animal_id: String, colours: Array[Color], height: float, locked: bool = false) -> Control:
 	var stage := _Stage.new()
 	stage.custom_minimum_size = Vector2(height * 1.25, height)
 	var view := AnimalView.new()
+	# Flyers take off lower here, so they stay on their stage.
+	view.lift_scale = 0.45
 	view.animal_id = animal_id
 	view.colours = colours
 	stage.add_child(view)
@@ -1123,6 +1190,8 @@ func _pet(animal_id: String, colours: Array[Color], height: float, locked: bool 
 			greys.append(UI.NEUTRAL.lerp(UI.INK_FAINT, k * 0.3))
 		view.colours = greys
 		view.modulate.a = 0.75
+		if _is_secret(animal_id):
+			view.modulate = Color(0.0, 0.0, 0.0, 0.88)
 		# A padlock on a disc over the middle of the animal.
 		var badge := UI.panel(UI.SURFACE_SOFT, 999, 9)
 		badge.add_child(UI.icon_rect("lock", 22, UI.INK_SOFT))

@@ -9,8 +9,11 @@ extends Control
 ## backgrounded, the laptop sleeps, or the app is killed and reopened.
 ## Heading out from the choose focus screen (params "intro"), the walk
 ## opens in the same place with your pet already standing on the path: you
-## walk in from the left to join it, the lead appears with what you're
-## working on, and a second later you set off together. Only then does the
+## walk in from the left to join it, what you're working on drops in, and a
+## second later you set off together. A big animal (AnimalView.ridden)
+## walks in the middle of the screen: you walk up behind it and hop onto
+## its back, and ride it for the walk, hopping back off when it ends. Only
+## then does the
 ## clock start: the time fades in, the encouragement types itself out word
 ## by word, and the buttons fade in. The encouragement changes every ten
 ## minutes of focus.
@@ -21,7 +24,7 @@ var params := {}
 
 ## Ground pixels per second at walk speed 1.0 (at 720px tall).
 const BASE_SPEED := 70.0
-## The timings of setting off (walking in, the lead, the pause, typing out
+## The timings of setting off (walking in, hopping on, the pause, typing out
 ## the encouragement and how often it changes) are in ui/motion.tres
 ## (MotionStyle), to change in the Godot editor.
 
@@ -40,6 +43,8 @@ var _title: Label
 var _quote: Label
 ## Which encouragement shows (see _quote_key()).
 var _quote_key := 0
+## Whether the HUD was last styled for the dark (see _restyle_hud()).
+var _hud_dark := false
 ## The buttons, which fade in once you set off.
 var _buttons: Array[Control] = []
 ## True until you've walked in and set off (see _intro()).
@@ -56,10 +61,16 @@ var _ambience_check := 0.0
 var _render_check := 0.0
 ## Scenery speed; eases down to 0 when the pet goes to fetch a gift.
 var _pace := 1.0
-var _lead_alpha := 1.0
+## Whether you ride this pet, and whether you're sitting on it right now
+## (not on the ground, nor mid-hop).
+var _rides := false
+var _seated := false
+var _hopping := false
 var _finishing := false
 var _done := false
 var _result := {}
+## True while asking whether you were focused while the app was away.
+var _away_asked := false
 
 
 func _ready() -> void:
@@ -85,13 +96,23 @@ func _ready() -> void:
 	add_child(_scenery)
 
 	add_child(_actors)
-	_actors.draw.connect(_draw_lead)
 	_walker = CharacterView.new()
 	_actors.add_child(_walker)
 	_animal = AnimalView.new()
 	_animal.animal_id = _pet.animal_id
 	_animal.colours = _pet.colours
 	_actors.add_child(_animal)
+	_rides = AnimalView.ridden(_pet.animal_id)
+	if _rides:
+		# On its back, so in front of it.
+		_actors.move_child(_walker, -1)
+		# Back on a walk already going: still sitting where you were.
+		_seated = not _arriving
+		_walker.riding = _seated
+	# A diving helmet in the ocean, a space helmet on the Moon.
+	var where := str(_scenery.biome.get("id", ""))
+	_walker.helmet = AnimalView.helmet_in(where, "")
+	_animal.helmet = AnimalView.helmet_in(where, _pet.animal_id)
 	# The jungle's leaves and vines pass in front of you both.
 	_scenery.front_into(self)
 
@@ -110,13 +131,15 @@ func _ready() -> void:
 	_apply_paused(clock.is_paused())
 	_gift.set_seconds(clock.elapsed(App.now()))
 	_show_quote(false)
+	App.came_back.connect(_ask_away)
+	if clock.is_away():
+		_ask_away.call_deferred()
 
 
 ## Ready to set off: your pet on the path, you just off the left edge, and
 ## nothing on show yet but the scene.
 func _intro() -> void:
 	_pace = 0.0
-	_lead_alpha = 0.0
 	_animal.walking = false
 	for c: CanvasItem in [_timer, _title, _quote]:
 		c.modulate.a = 0.0
@@ -132,9 +155,10 @@ func _intro() -> void:
 	_walker.position.x = -90.0 * _unit()
 
 
-## Setting off: you walk in from the left to your pet, the lead appears with
-## the project's name, and a second later you set off together and the
-## clock starts. (Main calls this when a walk built out of sight comes on.)
+## Setting off: you walk in from the left to your pet (hopping onto its back
+## if you ride it), the project's name drops in, and a second later you set
+## off together and the clock starts. (Main calls this when a walk built out
+## of sight comes on.)
 func begin() -> void:
 	if not _arriving or _began:
 		return
@@ -143,7 +167,7 @@ func begin() -> void:
 	# From just off the left edge to your place by your pet, worked out each
 	# frame so a resize mid-way still ends in the right spot.
 	var step := func(p: float):
-		var home: Vector2 = ChooseFocus.walk_spots(size, _scenery.path_y())["walker"]
+		var home: Vector2 = ChooseFocus.walk_spots(size, _scenery.path_y(), _pet.animal_id)["walker"]
 		_walker.position.x = lerpf(-90.0 * _unit(), home.x, p)
 	step.call(0.0)
 	var t := Motion.tween(_walker, "walk_in")
@@ -152,7 +176,10 @@ func begin() -> void:
 	await t.finished
 	_walking_in = false
 	_walker.walking = false
-	Motion.method(self, "lead", func(v: float): _lead_alpha = v, 0.0, 1.0, Motion.style.lead_in)
+	if _rides:
+		await _jump(true)
+		if not is_inside_tree():
+			return
 	_drop_in(_title)
 	await get_tree().create_timer(Motion.time(Motion.style.set_off_wait)).timeout
 	if not is_inside_tree():
@@ -166,7 +193,7 @@ func begin() -> void:
 func _set_off() -> void:
 	App.start_walk(_project.id, _pet.id, str(_scenery.biome.get("id", "")))
 	_arriving = false
-	_walker.walking = true
+	_walker.walking = not _seated
 	_animal.walking = true
 	_apply_paused(false)
 	_last_second = -1
@@ -223,7 +250,10 @@ func _build_hud() -> void:
 	_title = _shadowed(UI.label(_project.name, 22, UI.ON_DARK, true, 500))
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_title)
-	_quote = _shadowed(UI.label("", 15, UI.ON_DARK_SOFT, false, 700))
+	_quote = UI.label("", 15, UI.ON_DARK_SOFT, false, 700)
+	_quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_quote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_quote()
 	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quote.custom_minimum_size.x = minf(440.0, size.x - 60.0)
 	_quote.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -232,7 +262,7 @@ func _build_hud() -> void:
 
 	var bottom := UI.hbox()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause = UI.round_button("pause", Text.t("walk.pause"), _toggle_pause, UI.SURFACE, UI.INK, 52, true)
+	_pause = UI.ghost_button("pause", Text.t("walk.pause"), _toggle_pause, _hud_ink(), 52, 26)
 	_pause.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(_pause)
 	bottom.add_child(UI.spacer())
@@ -266,31 +296,17 @@ func _build_hud() -> void:
 	var weather := _weather_picker()
 	row.add_child(weather)
 	row.add_child(UI.spacer())
-	_sound = UI.round_button("sound", Text.t("walk.sound"), _toggle_sound, UI.SURFACE, UI.INK, 40, true)
+	_sound = UI.ghost_button("sound", Text.t("walk.sound"), _toggle_sound, _hud_ink(), 40, 22)
 	row.add_child(_sound)
 	_show_sound()
 	_buttons.append_array([_pause, _gift, weather, _sound])
 
 
-## The weather to walk in: the real weather (when you've let the app look
-## it up) or any kind, remembered for next time. A holiday that pins the
-## weather (snow at Christmas) shows it, and it can't be changed.
-func _weather_picker() -> Dropdown:
-	var look := App.holiday_look()
-	if look and look.weather in Weather.KINDS:
-		var pinned := Dropdown.new([[look.weather, Weather.look(look.weather, Content.weathers)["name"]]], look.weather, false, Text.t("walk.weather"), false).on_scenery()
-		pinned.disabled = true
-		return pinned
-	var options := []
-	if Outdoors.enabled():
-		options.append(["real", Text.t("walk.weather_real")])
-	for kind in Weather.KINDS:
-		options.append([kind, Weather.look(kind, Content.weathers)["name"]])
-	var now := Outdoors.choice()
-	if now == "":
-		now = "real" if Outdoors.enabled() else "sunny"
-	var pick := Dropdown.new(options, now, false, Text.t("walk.weather"), false).on_scenery()
-	pick.chosen.connect(func(option: String, _reversed: bool):
+## The weather to walk in (WeatherPicker): the real weather (when you've
+## let the app look it up) or any kind, remembered for next time.
+func _weather_picker() -> WeatherPicker:
+	var pick := WeatherPicker.new()
+	pick.chosen.connect(func(option: String):
 		Outdoors.set_choice("" if option == "real" else option)
 		_update_ambience())
 	return pick
@@ -313,8 +329,42 @@ func _toggle_sound() -> void:
 
 func _show_sound() -> void:
 	var on := _sound_on()
-	_sound.icon = Icons.texture("sound" if on else "mute", int(40 * 0.42), Color.WHITE, 2.6)
+	_sound.icon = Icons.texture("sound" if on else "mute", 22, Color.WHITE, 2.6)
 	_sound.accessibility_name = Text.t("walk.sound_off" if on else "walk.sound_on")
+
+
+## The walk's icon buttons (pause, sound) are just icons over the scenery:
+## light at night, ink by day, like the quote.
+func _hud_ink() -> Color:
+	return UI.ON_DARK if _dark_out() else UI.INK
+
+
+## Whether the scene behind the HUD is dark (after dusk), whatever the
+## app's own palette.
+func _dark_out() -> bool:
+	return is_instance_valid(_scenery) and _scenery.darkness() >= 0.5
+
+
+## At night the quote is light with a shadow; by day a shadow muddies it,
+## so it's plain muted ink, which reads better on the sky.
+func _style_quote() -> void:
+	_hud_dark = _dark_out()
+	if _hud_dark:
+		_shadowed(_quote)
+		_quote.add_theme_color_override("font_color", UI.ON_DARK_SOFT)
+	else:
+		_quote.remove_theme_color_override("font_shadow_color")
+		_quote.add_theme_color_override("font_color", UI.INK_SOFT)
+
+
+## The sky turned (dusk or dawn) mid-walk: the quote and the icon buttons
+## follow it.
+func _restyle_hud() -> void:
+	_style_quote()
+	var ink := _hud_ink()
+	for b: Button in [_pause, _sound]:
+		if is_instance_valid(b):
+			UI.ink_ghost(b, ink)
 
 
 ## Centred text with a soft shadow so it reads over any scenery.
@@ -336,11 +386,13 @@ func _unit() -> float:
 func _layout() -> void:
 	if _scenery == null:
 		return
-	var spots := ChooseFocus.walk_spots(size, _scenery.path_y())
+	var spots := ChooseFocus.walk_spots(size, _scenery.path_y(), _pet.animal_id)
 	var s: float = spots["unit"]
 	_walker.scale = Vector2(s, s)
-	# (While walking in, only the height follows a resize.)
-	_walker.position = Vector2(_walker.position.x if _walking_in else spots["walker"].x, spots["walker"].y)
+	# (While walking in, only the height follows a resize; sitting on its
+	# back, you follow it in _process.)
+	if not _seated and not _hopping:
+		_walker.position = Vector2(_walker.position.x if _walking_in else spots["walker"].x, spots["walker"].y)
 	if not _finishing:
 		_animal.scale = Vector2(s, s)
 		_animal.position = spots["animal"]
@@ -354,7 +406,8 @@ func _process(delta: float) -> void:
 		var walk_speed := float(Content.animal(_pet.animal_id).get("walk_speed", 1.0))
 		var motion := 0.35 if App.state.settings.get("reduce_motion", false) else 1.0
 		_scenery.scroll += delta * BASE_SPEED * walk_speed * motion * _unit() * _pace
-	_actors.queue_redraw()
+	if _seated:
+		_walker.position = _seat()
 
 	if clock:
 		var elapsed := clock.elapsed(App.now())
@@ -367,6 +420,9 @@ func _process(delta: float) -> void:
 			_gift.set_seconds(elapsed)
 			if _quote_key_now() != _quote_key and not _quote.text.is_empty():
 				_show_quote(true)
+
+	if is_instance_valid(_quote) and _dark_out() != _hud_dark:
+		_restyle_hud()
 
 	_ambience_check -= delta
 	if _ambience_check <= 0.0:
@@ -405,17 +461,43 @@ func _show_quote(typed: bool) -> void:
 	_quote.modulate.a = 1.0
 
 
-func _draw_lead() -> void:
-	if _lead_alpha <= 0.0:
+## Where your feet go sitting on its back right now: on its saddle, lifted
+## with it when it flies, rising and falling a little with its stride.
+func _seat() -> Vector2:
+	var s := absf(_animal.scale.y)
+	var seat := _animal.position + (AnimalView.saddle(_pet.animal_id) + Vector2(0, CharacterView.SEAT)) * s
+	seat.y -= _animal.lift() * s
+	if _animal.walking:
+		var stride := float(Content.animal(_pet.animal_id).get("walk_speed", 1.0))
+		seat.y -= absf(sin(Time.get_ticks_msec() / 1000.0 * PI * (1.2 + stride))) * 3.0 * s
+	return seat
+
+
+## Hops up onto its back from just behind it (`on`), or back down to the
+## path there. Lands sitting (or standing) with a little settle.
+func _jump(on: bool) -> void:
+	_hopping = true
+	_seated = false
+	_walker.walking = false
+	if not on:
+		_walker.riding = false
+	var ground: Vector2 = ChooseFocus.walk_spots(size, _scenery.path_y(), _pet.animal_id)["walker"]
+	var from := _walker.position
+	var high := 70.0 * _unit()
+	var t := Motion.tween(_walker, "hop")
+	t.tween_method(func(p: float):
+		var to := _seat() if on else ground
+		var at := from.lerp(to, p)
+		at.y -= sin(p * PI) * high
+		_walker.position = at, 0.0, 1.0, Motion.time(Motion.style.hop_on)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
+	if not is_inside_tree():
 		return
-	var hand := _walker.position + _walker.hand * _walker.scale
-	var collar := _animal.position + _animal.neck() * _animal.scale
-	var mid := (hand + collar) * 0.5 + Vector2(0, 26.0 * _walker.scale.y)
-	var pts := PackedVector2Array()
-	for i in 13:
-		var t := i / 12.0
-		pts.append(hand.lerp(mid, t).lerp(mid.lerp(collar, t), t))
-	_actors.draw_polyline(pts, Color("#7a3b2e", _lead_alpha), 3.0 * _walker.scale.x, true)
+	_hopping = false
+	if on:
+		_walker.riding = true
+		_seated = true
+	Motion.pop(_walker, 0.06)
 
 
 ## The scenery follows the clock by itself; the sound catches up every
@@ -423,6 +505,26 @@ func _draw_lead() -> void:
 func _update_ambience() -> void:
 	_ambience_check = 30.0
 	Audio.ambience(_scenery.ambience())
+
+
+## Back after a while away mid-walk (the app was closed, or in the
+## background): were you focused meanwhile? Yes counts the time, no
+## doesn't; the walk carries on either way.
+func _ask_away() -> void:
+	if _away_asked or App.state.active == null or not App.state.active.is_away():
+		return
+	_away_asked = true
+	_apply_paused(true)
+	var m := Modal.confirm(Text.t("walk.away_title"),
+		Text.t("walk.away_body", {"time": Stats.format_long(App.away_seconds())}),
+		Text.t("walk.away_yes"), "success", Text.t("walk.away_no"))
+	m.dismissible = false
+	m.closed.connect(func(focused):
+		_away_asked = false
+		App.answer_away(bool(focused))
+		if App.state.active:
+			_apply_paused(App.state.active.is_paused())
+			_gift.set_seconds(App.state.active.elapsed(App.now())))
 
 
 func _toggle_pause() -> void:
@@ -436,9 +538,9 @@ func _toggle_pause() -> void:
 
 
 func _apply_paused(paused: bool) -> void:
-	_pause.icon = Icons.texture("play" if paused else "pause", 22, Color.WHITE)
+	_pause.icon = Icons.texture("play" if paused else "pause", 26, Color.WHITE, 2.6)
 	_pause.accessibility_name = Text.t("walk.carry_on" if paused else "walk.pause")
-	_walker.walking = not paused
+	_walker.walking = not paused and not _seated
 	_animal.walking = not paused
 	var walk_speed := float(Content.animal(_pet.animal_id).get("walk_speed", 1.0))
 	_walker.speed = clampf(walk_speed, 0.3, 1.2)
@@ -468,6 +570,16 @@ func _end() -> void:
 	Audio.play("walk_end", 1.0, -4.0, "bong")
 	_result = App.finish_walk()
 	Motion.fade(_hud, 0.0)
+	if _seated or _hopping:
+		# It slows to a stop, and you hop off its back first, so it can go
+		# and fetch the gift.
+		var slow := Motion.tween(self, "dive")
+		slow.tween_method(_set_pace, _pace, 0.0, Motion.time(0.6))
+		await slow.finished
+		_animal.walking = false
+		await _jump(false)
+		if _done or not is_inside_tree():
+			return
 	var gift: Dictionary = _result.get("gift", {})
 	if gift.is_empty():
 		_walker.walking = false
@@ -487,6 +599,9 @@ func _end() -> void:
 ## The pet stops, dives into a bush, rustles about and comes back out with
 ## the gift. How it gets there comes from its "dive" in data/animals.json.
 func _dive(gift_id: String) -> void:
+	if _animal.flies():
+		_fly_fetch(gift_id)
+		return
 	var s := _unit()
 	var dive: Dictionary = Content.animal(_pet.animal_id).get("dive", {})
 	var hops := int(dive.get("hops", 1))
@@ -500,9 +615,8 @@ func _dive(gift_id: String) -> void:
 	_actors.add_child(_bush)
 	var t := Motion.tween(self, "dive")
 	t.set_parallel(true)
-	t.tween_method(_set_pace, 1.0, 0.0, Motion.time(1.0))
+	t.tween_method(_set_pace, _pace, 0.0, Motion.time(1.0 * _pace))
 	t.tween_property(_bush, "position:x", minf(size.x * 0.82, _animal.position.x + 260.0 * s), Motion.time(1.0))
-	t.tween_property(self, "_lead_alpha", 0.0, Motion.time(0.5))
 	await t.finished
 	if _done:
 		return
@@ -536,11 +650,90 @@ func _dive(gift_id: String) -> void:
 	t.parallel().tween_method(_hop.bind(inside, out, maxi(hops, 1), height * 0.6, -1.0), 0.0, 1.0, Motion.time(maxf(0.8, seconds * 0.8)))
 	await t.finished
 	_animal.walking = false
+	# Landed: it settles back upright.
+	Motion.to(_animal, "rotation", 0.0, Motion.FAST)
 	# It stays facing you, back the way it came, into the end screen.
 	Motion.pop(_animal, 0.12)
 	Audio.play("gift_found", 1.0, -6.0, "chime")
 	await get_tree().create_timer(Motion.time(0.7)).timeout
 	_go_finish()
+
+
+## A flyer fetches on the wing: it flies up and off the screen, comes back
+## with the gift in its mouth, does a loop-the-loop and lands on the path in
+## front of you.
+func _fly_fetch(gift_id: String) -> void:
+	var s := _unit()
+	var t := Motion.tween(self, "dive")
+	t.set_parallel(true)
+	t.tween_method(_set_pace, _pace, 0.0, Motion.time(1.0 * _pace))
+	await t.finished
+	if _done:
+		return
+	var start := _animal.position
+	_animal.walking = true
+	_animal.running = true
+	var away := Vector2(size.x + 160.0 * s, start.y - size.y * 0.4)
+	t = Motion.tween(self, "dive")
+	t.tween_method(_glide.bind(start, away, -0.35), 0.0, 1.0, Motion.time(1.1)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await t.finished
+	if _done:
+		return
+	await get_tree().create_timer(Motion.time(0.7)).timeout
+	if _done:
+		return
+
+	_animal.held_gift = gift_id
+	_animal.scale.x = -absf(_animal.scale.x)
+	Audio.play(str(Content.animal(_pet.animal_id).get("sound", "")), 1.0, -4.0)
+	var out := start + Vector2(30.0 * s, 0)
+	var radius := minf(size.y * 0.16, 120.0 * s)
+	# The loop starts (and ends) at its lowest point, a little above you.
+	var low := Vector2(lerpf(out.x, size.x, 0.45), out.y - radius * 0.9)
+	t = Motion.tween(self, "dive")
+	t.tween_method(_glide.bind(away + Vector2(0, -size.y * 0.05), low, 0.0), 0.0, 1.0, Motion.time(1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await t.finished
+	if _done:
+		return
+	t = Motion.tween(self, "dive")
+	t.tween_method(_loop.bind(low, radius), 0.0, TAU, Motion.time(1.4)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
+	if _done:
+		return
+	# Down to the path in front of you, settling as it lands.
+	_animal.running = false
+	t = Motion.tween(self, "dive")
+	t.tween_method(_glide.bind(low, out, 0.0), 0.0, 1.0, Motion.time(0.9)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await t.finished
+	if _done:
+		return
+	_animal.walking = false
+	_animal.rotation = 0.0
+	await get_tree().create_timer(Motion.time(0.4)).timeout
+	Motion.pop(_animal, 0.12)
+	Audio.play("gift_found", 1.0, -6.0, "chime")
+	await get_tree().create_timer(Motion.time(0.7)).timeout
+	_go_finish()
+
+
+## One frame of flying straight from `from` to `to` (feet positions),
+## tilting by up to `tilt` radians as it goes.
+func _glide(t: float, from: Vector2, to: Vector2, tilt: float) -> void:
+	_animal.position = from.lerp(to, t)
+	_animal.rotation = tilt * sin(t * PI)
+
+
+## One frame of the loop-the-loop, `a` radians round: its body follows a
+## circle of `radius` whose lowest point is `low`, turning to face the way
+## it's going. (It faces left, so going round anticlockwise on screen is
+## forward, up, over and back down.)
+func _loop(a: float, low: Vector2, radius: float) -> void:
+	var centre := low + Vector2(0, -radius)
+	var body := centre + Vector2(-sin(a), cos(a)) * radius
+	var up := Vector2(0, -_animal.lift() * absf(_animal.scale.y))
+	_animal.rotation = a
+	# It turns about its feet, so put them where the body ends up on the circle.
+	_animal.position = body - up.rotated(a) + up
 
 
 func _set_pace(v: float) -> void:
@@ -560,6 +753,14 @@ func _hop(t: float, from: Vector2, to: Vector2, hops: int, height: float, facing
 	_animal.position = p
 
 
+## Where you're standing for the end screen: on the path (where you hopped
+## off, should it be skipped to mid-hop).
+func _ground_spot() -> Vector2:
+	if _rides:
+		return ChooseFocus.walk_spots(size, _scenery.path_y(), _pet.animal_id)["walker"]
+	return _walker.position
+
+
 func _go_finish() -> void:
 	if _done:
 		return
@@ -569,7 +770,7 @@ func _go_finish() -> void:
 	params_out["instant"] = true
 	params_out["scene"] = {
 		"biome": _scenery.biome.get("id", "lake"), "scroll": _scenery.scroll, "clock": _scenery.clock,
-		"walker": _walker.position, "animal": _animal.position, "unit": _unit(),
+		"walker": _ground_spot(), "animal": _animal.position, "unit": _unit(),
 		"facing": signf(_animal.scale.x),
 	}
 	App.go("finish", params_out)

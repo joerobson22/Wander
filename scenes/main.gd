@@ -1,7 +1,8 @@
 extends Control
 ## App shell. Five panes are laid out like a plus sign with the focus screen
-## in the middle: gifts to the left, projects to the right, your
-## profile above and stats below. Swipe between them, use the arrow keys
+## in the middle: gifts to the left, stats to the right, your
+## profile above and projects below (projects' panels swipe sideways, so
+## the screen itself moves up and down). Swipe between them, use the arrow keys
 ## (Esc comes back to the middle), click the big faint arrows at the edges
 ## (computers), or open the minimap (bottom left on computers, bottom middle
 ## on phones) and pick one. Every pane is built once and kept, so each one
@@ -15,15 +16,16 @@ extends Control
 const PANES := {
 	"focus": [Vector2i(0, 0), "res://scenes/panes/focus.gd"],
 	"gifts": [Vector2i(-1, 0), "res://scenes/panes/gifts.gd"],
-	"projects": [Vector2i(1, 0), "res://scenes/panes/projects.gd"],
+	"projects": [Vector2i(0, 1), "res://scenes/panes/projects.gd"],
 	"profile": [Vector2i(0, -1), "res://scenes/panes/profile.gd"],
-	"stats": [Vector2i(0, 1), "res://scenes/panes/stats.gd"],
+	"stats": [Vector2i(1, 0), "res://scenes/panes/stats.gd"],
 }
+## Screens that stay shut until you've a pet or a project.
+const GATED := ["gifts", "projects"]
 const FLOWS := {
 	"choose_focus": "res://scenes/choose_focus/choose_focus.gd",
 	"walk": "res://scenes/walk/walk.gd",
 	"finish": "res://scenes/walk/finish.gd",
-	"ended": "res://scenes/walk/ended.gd",
 }
 ## The UI is laid out for a short side of this many points; smaller windows
 ## (phones) get a smaller design size so text stays its intended size.
@@ -39,9 +41,12 @@ const NARROW_WINDOW := 0.75
 const MAP_INSET := 18.0
 ## A drag becomes a swipe once it moves this far...
 const SWIPE_START := 16.0
-## ...and goes through when let go past this much of the screen, or flicked.
-const SWIPE_COMMIT := 0.22
-const FLICK_SPEED := 1.6  # screens per second
+## ...and goes through when let go past this much of the screen's short
+## side, or flicked. Measured on the short side either way, so swiping along
+## the long side (up and down on a phone, sideways on a computer) takes no
+## more of a swipe than across it.
+const SWIPE_COMMIT := 0.18
+const FLICK_SPEED := 1.4  # short sides per second
 ## The wheel or trackpad moves to the next pane after this much turning in
 ## one go (a wheel notch is 1; a trackpad sends small amounts)...
 const WHEEL_STEP := 1.0
@@ -69,6 +74,8 @@ var _fade_layer := Control.new()
 var _fading := 0
 var _minimap: Minimap
 var _arrows := {}  # Vector2i direction -> NavArrow
+## Done over the on-screen keyboard, and sliding the app out of its way.
+var _keyboard: Keyboard
 var _bg := UI.backdrop()
 ## The view behind every screen (art/home/backdrop.tscn), if there is one:
 ## made once and kept, panning as you move between screens.
@@ -177,6 +184,8 @@ func _ready() -> void:
 	_phone_frame.visible = _phone_view
 	_phone_frame.z_index = 4
 	add_child(_phone_frame)
+	_keyboard = Keyboard.new(self)
+	add_child(_keyboard)
 
 	App.navigate.connect(_open)
 	App.prepare_screen.connect(_prepare_flow)
@@ -190,10 +199,12 @@ func _ready() -> void:
 	_dress_screens()
 	_give_holiday_present.call_deferred()
 
-	# Closing the app ends a walk; say so the next time it opens.
-	if not App.ended_walk.is_empty():
-		_open_flow("ended", App.ended_walk, true)
-		App.ended_walk = {}
+	# Closing the app mid-walk doesn't end it: it opens straight back onto
+	# the walk, which asks whether you were focused meanwhile.
+	if App.state.active and not _locked:
+		_open_flow("walk", {}, true)
+	elif not _locked:
+		_start_up()
 	if App.save_reset:
 		App.save_reset = false
 		Toast.show_text.call_deferred(Text.t("save.reset"), "gear")
@@ -349,9 +360,27 @@ func _on_sky_tick() -> void:
 		_backdrop.refresh()
 	_dress_screens()
 	_give_holiday_present.call_deferred()
+	_announce_unlocks.call_deferred()
 
 
-## Hangs the holiday's decorations over the screens, or takes them down.
+## Anything unlocked away from a walk (a trade-in that finishes a table, a
+## walk left running in another account) pops up once you're on the
+## screens and nothing else is open. A walk's own unlocks show on its end
+## screen, which takes them first.
+func _announce_unlocks() -> void:
+	if _locked or not _flows.is_empty():
+		return
+	if Modal.is_open():
+		# Straight after whatever's open now (the gift a trade brought).
+		var open := Modal.top()
+		if not open.closed.is_connected(_on_blocking_modal_closed):
+			open.closed.connect(_on_blocking_modal_closed)
+		return
+	UnlockCard.open(App.take_unlocks())
+
+
+func _on_blocking_modal_closed(_result: Variant) -> void:
+	_announce_unlocks.call_deferred()
 func _dress_screens() -> void:
 	var id := App.holiday()
 	if id == _decor_for:
@@ -399,6 +428,7 @@ func _switch_palette(dark: bool) -> void:
 	_phone_frame.queue_redraw()
 	for dir in _arrows:
 		_arrows[dir].refresh()
+	_keyboard.restyle()
 	if _account:
 		var typed := _account.typed()
 		_account.queue_free()
@@ -477,6 +507,14 @@ func _sync_lock(instant: bool = false) -> void:
 			Motion.fade(going, 0.0, Motion.NORMAL).tween_callback(going.queue_free)
 
 
+## Opening the app plays the same arrival as making an account: the view
+## starts looking down at the hilltop and tilts up to the sky, the orb pops
+## up, the greeting types itself out, then the rest fades in.
+func _start_up() -> void:
+	_show_home(false, true)
+	_show_home(true, false)
+
+
 ## Fades the screens and the minimap in or out, leaving the hilltop view:
 ## the create account screen sits straight on it.
 func _show_home(on: bool, instant: bool) -> void:
@@ -523,15 +561,19 @@ func _show_account(instant: bool, typed: Dictionary = {}) -> void:
 
 
 ## True if you can go to `cell`: anywhere, unless the create account screen
-## is up. Until you've a pet or a project, only up and down (see
-## _sideways_open()).
+## is up. Until you've a pet or a project, gifts and projects stay shut
+## (see _gated_open()).
 func _can_go(cell: Vector2i) -> bool:
-	return _panes.has(cell) and not _locked and (cell.x == 0 or _sideways_open())
+	return _panes.has(cell) and not _locked and _open_yet(cell)
 
 
-## The screens to either side (gifts and projects) open once you have a pet
-## or a project; before then there's only your profile and your stats.
-func _sideways_open() -> bool:
+## Gifts and projects open once you have a pet or a project; before then
+## there's only your profile and your stats.
+func _open_yet(cell: Vector2i) -> bool:
+	return not (_names.get(cell, "") in GATED) or _gated_open()
+
+
+func _gated_open() -> bool:
 	return not (App.state.active_pets().is_empty() and App.state.projects.is_empty())
 
 
@@ -539,7 +581,7 @@ func _sideways_open() -> bool:
 func _sync_map_cells() -> void:
 	var cells := {}
 	for cell in _names:
-		if cell == _at or cell.x == 0 or _sideways_open():
+		if cell == _at or _open_yet(cell):
 			cells[cell] = _names[cell]
 	if cells.keys() != _minimap.cells.keys():
 		_minimap.cells = cells
@@ -949,7 +991,11 @@ func _update_swipe(pos: Vector2) -> void:
 
 func _end_swipe() -> void:
 	_swiping = false
-	if _progress > SWIPE_COMMIT or _velocity > FLICK_SPEED:
+	# Progress and speed are in lengths of the side being swiped along: in
+	# short sides they're the same however the screen is turned.
+	var along := size.x if _target.x != _at.x else size.y
+	var k := along / maxf(1.0, minf(size.x, size.y))
+	if _progress * k > SWIPE_COMMIT or _velocity * k > FLICK_SPEED:
 		_slide_to(_target, Motion.NORMAL * maxf(0.4, 1.0 - _progress))
 	else:
 		var back := _target

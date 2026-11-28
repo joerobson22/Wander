@@ -20,9 +20,11 @@ func _init(title: String, rows: Array, empty_text: String) -> void:
 	add_theme_constant_override("separation", 6)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cap := UI.caption(title)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(cap)
+	# (No title when something else says what it is: a menu above it.)
+	if title != "":
+		var cap := UI.caption(title)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(cap)
 	if rows.is_empty():
 		var empty := UI.label(empty_text, 13, UI.INK_FAINT, false, 700)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -112,8 +114,7 @@ static func pet_rows(totals: Dictionary) -> Array:
 		out.append({
 			"picture": func(side: float) -> Control: return UI.animal_portrait(pet.animal_id, pet.colours, Vector2(side * 1.15, side)),
 			"name": pet.name,
-			"time": Text.t("podium.rehomed", {"time": Stats.format_duration(row[1])}) if pet.is_rehomed() else Stats.format_duration(row[1]),
-			"faded": pet.is_rehomed(),
+			"time": Stats.format_duration(row[1]),
 		})
 	return out
 

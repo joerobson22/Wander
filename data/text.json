@@ -173,7 +173,7 @@
 		"Every minute here is a minute that counts.",
 		"Messy work is still work. Tidy it later.",
 		"You've started. That was the hardest part.",
-		"Keep the lead loose and the mind clear.",
+		"Easy steps, clear mind.",
 		"Big things are just small things, stacked up.",
 		"Breathe out. Carry on.",
 		"Consistency beats intensity.",
@@ -207,17 +207,19 @@
 		"not_now": "Not now"
 	},
 	"focus": {
+		"holiday_toggle": "{holiday} look, on or off",
 		"hint": "Tap to focus",
 		"hint_first_pet": "Tap to adopt your first pet"
 	},
 	"choose_focus": {
 		"new_pet": "New pet",
 		"adopt": "Adopt",
-		"rehome_pet": "Rehome pet",
-		"rehome": "Rehome",
-		"rehome_title": "Rehome {pet}?",
-		"rehome_body": "{pet} goes off to a happy new home. Projects it walked for still show it. You can't undo this.",
-		"rehomed": "{pet} has a new home",
+		"delete_pet": "Delete pet",
+		"delete": "Delete",
+		"delete_title": "Delete {pet}?",
+		"delete_body": "{pet} goes from your pets, your projects and your stats.",
+		"deleted": "{pet} deleted",
+		"only_in": "{pet} can only swim {where}",
 		"place_locked_name": "{place} · locked · {rule}",
 		"no_pets_title": "No pets yet",
 		"no_pets_body": "Tap the paw at the top right to adopt one.",
@@ -233,14 +235,12 @@
 		"project_placeholder": "What are you focusing on?",
 		"name_first": "Give it a name first",
 		"name_pet_placeholder": "Name your pet",
-		"colour_roles": [
-			"Primary",
-			"Secondary",
-			"Tertiary"
-		],
+		"colour_roles": ["Primary", "Secondary", "Tertiary"],
 		"colour_name": "{role} colour",
 		"scroll_animals": "Scroll for more animals",
-		"animal_locked": "{rule}"
+		"animal_locked": "{rule}",
+		"secret_animal": "???",
+		"secret_animal_name": "A secret animal"
 	},
 	"pet": {
 		"your_kind": "your {kind}",
@@ -264,7 +264,11 @@
 		},
 		"end": "End walk",
 		"end_focus": "End focus",
-		"keep_walking": "Keep walking"
+		"keep_walking": "Keep walking",
+		"away_title": "Welcome back",
+		"away_body": "Were you focused for the last {time}?",
+		"away_yes": "Yes, count it",
+		"away_no": "No"
 	},
 	"finish": {
 		"title": "Focus complete",
@@ -273,19 +277,10 @@
 		"no_gift_why": "Focus for {minutes} minutes or more and your pet finds you one.",
 		"found": "{pet} found you {a_rarity} gift",
 		"xp": "+{xp} xp",
-		"level_up": "Level {level}!",
-		"level_up_unlocks": "Level {level}! {unlocked} unlocked",
-		"unlocked": "{unlocked} unlocked!"
-	},
-	"ended": {
-		"title": "Focus ended",
-		"why": "You closed the app, so your walk with {pet} stopped.",
-		"too_short": "It was too short to count, and there's no gift this time.",
-		"counted": "Your {time} still counts, but there's no gift this time."
+		"level_up": "Level {level}!"
 	},
 	"gifts": {
 		"title": "Gifts",
-		"collection_stats": "Collection stats",
 		"your_collection": "Your collection",
 		"discovered": "Discovered",
 		"discovered_note": "{have} of {total} gifts",
@@ -299,14 +294,14 @@
 	"gift": {
 		"from": "from the {table} table",
 		"new": "NEW",
-		"wearable": "Wearable ({slot}). Dress your character on your profile, above the focus screen.",
 		"you_have": "You have {n}",
 		"no_trade": "Legendary gifts can't be traded in.",
 		"count": "×{n}",
 		"tally": "{have}/{need}",
 		"click_to_trade": "Click to trade {cost} in for {a_rarity}!",
 		"tap_to_trade": "Tap again to trade {cost} in for {a_rarity}!",
-		"on_shelf": "{gift} (on your shelf)"
+		"on_shelf": "{gift} (on your shelf)",
+		"cosmetic": "Cosmetic"
 	},
 	"sort": {
 		"rarity": "Rarity",
@@ -335,30 +330,25 @@
 		"empty_body_completed": "When a project's done, swipe it from right to left under Ongoing. It moves here with everything your pets found along the way.",
 		"empty_title_all": "No projects yet",
 		"empty_body_all": "Start a project from the project pill when you choose a focus.",
-		"hint_ongoing": "Swipe left to complete",
-		"hint_completed": "Swipe left to reopen",
-		"hint_all": "Your projects",
+		"hint_ongoing": "Swipe to complete / delete",
+		"hint_completed": "Swipe to reopen / delete",
+		"hint_all": "Swipe to complete / reopen / delete",
 		"graded": "{n} graded",
 		"focus_time": "Focus time",
 		"focus_time_note": "across these",
 		"biggest": "Biggest",
-		"longest": "Longest",
-		"days": {
-			"one": "{n} day",
-			"other": "{n} days"
-		},
 		"deleted": "{project} deleted",
 		"reopened": "{project} is ongoing again",
 		"completed_toast": "{project} completed",
 		"grade_title": "Grade for {project}",
 		"remove_grade": "Remove grade",
-		"graded_toast": "{project}: {grade}"
+		"graded_toast": "{project}: {grade}",
+		"your_projects": "Your projects"
 	},
 	"project": {
-		"no_gifts": "No gifts",
 		"dates": "{from} – {to}",
-		"now": "now",
-		"extra_and_dates": "{extra}  ·  {dates}",
+		"started": "Started {date}",
+		"rarity_count": "{n} {rarity} gifts",
 		"add_grade": "Give it a grade",
 		"change_grade": "{grade} · change the grade",
 		"grade_name": "{scale} {grade}",
@@ -366,7 +356,8 @@
 		"places": "Places",
 		"no_walks": "No walks yet",
 		"ongoing": "Ongoing",
-		"completed": "Completed"
+		"completed": "Completed",
+		"show": "Show"
 	},
 	"profile": {
 		"title": "Profile",
@@ -376,26 +367,17 @@
 		"username_empty": "Add your name",
 		"username_prompt": "Your name",
 		"username_placeholder": "What should we call you?",
-		"school": "School, college or university",
-		"school_empty": "Add where you study",
-		"school_prompt": "Where do you study?",
-		"school_placeholder": "e.g. University of Leeds",
 		"joined": "Joined",
 		"joined_today": "Today",
 		"total_focus": "Total focus time",
 		"total_focus_tap": "Total focus time {time}. Tap to show it another way",
 		"edit_field": "Edit {field}"
 	},
-	"friend": {
-		"joined_unknown": "Recently",
-		"no_achievements": "No achievements yet"
-	},
 	"shelf": {
 		"heading": "Gift shelf",
 		"arrange": "Arrange your shelf",
 		"title": "Your shelf",
-		"how_mouse": "Drag gifts onto the shelf, along it and off it.",
-		"how_touch": "Hold a gift to pick it up, then drag it onto the shelf, along it or off it."
+		"how": "Drag gifts onto the shelf, along it and off it."
 	},
 	"achievements": {
 		"title": "Achievements",
@@ -422,6 +404,12 @@
 		"from_start": "From the start",
 		"new_place": "{when}  ·  new place",
 		"new_animal": "{when}  ·  new animal"
+	},
+	"unlocked": {
+		"title": "Unlocked!",
+		"nice": "Nice!",
+		"new_animal": "New animal",
+		"new_place": "New place"
 	},
 	"unlock": {
 		"start": "Yours from the start",
@@ -489,7 +477,6 @@
 			"other": "{n} days"
 		},
 		"streak": "{n} day streak",
-		"streak_rest": "{n} day streak, day off earned",
 		"this_week": "This week",
 		"last_week": "Last week",
 		"week_span": "{from} – {to}",
@@ -515,18 +502,17 @@
 		"split_by": "Split the bars by",
 		"by_projects": "Projects",
 		"by_pets": "Pets",
-		"by_places": "Places"
-	},
-	"leaderboard": {
-		"title": "Friends leaderboard",
-		"see_full": "See full",
-		"full_title": "Friend leaderboard",
-		"your_profile": "Your profile",
-		"their_profile": "{name}'s profile",
-		"empty": "No friends yet!"
-	},
-	"friends": {
-		"you": "You"
+		"by_places": "Places",
+		"earlier": "Earlier",
+		"later": "Later",
+		"best": {
+			"one": "Best {n} day",
+			"other": "Best {n} days"
+		},
+		"best_streak": {
+			"one": "Best streak: {n} day",
+			"other": "Best streak: {n} days"
+		}
 	},
 	"dates": {
 		"hours_minutes": "{h}h {m}m",
@@ -555,15 +541,7 @@
 			"Nov",
 			"Dec"
 		],
-		"days_short": [
-			"Mon",
-			"Tue",
-			"Wed",
-			"Thu",
-			"Fri",
-			"Sat",
-			"Sun"
-		],
+		"days_short": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 		"days_long": [
 			"Monday",
 			"Tuesday",
@@ -586,7 +564,10 @@
 			"October",
 			"November",
 			"December"
-		]
+		],
+		"short_hours": "{h}h",
+		"short_minutes": "{m}m",
+		"short_seconds": "{s}s"
 	},
 	"debug": {
 		"title": "DEBUG",
@@ -616,28 +597,21 @@
 		"title": "Create account",
 		"note": "Walk animals through beautiful places while you work.",
 		"name": "Your name",
-		"school": "Where you study",
 		"create": "Create",
 		"have_account": "I have an account",
-		"dob": "Date of birth",
+		"dob": "Birthday",
+		"dob_optional": "Optional",
+		"dob_note": "Only used to celebrate your birthday with you.",
 		"dob_day": "DD",
 		"dob_month": "MM",
 		"dob_year": "YYYY",
 		"dob_day_name": "Day of birth",
 		"dob_month_name": "Month of birth",
 		"dob_year_name": "Year of birth",
-		"dob_invalid": "That date doesn't look right.",
+		"dob_invalid": "That date doesn't look right. Fix it, or leave all three empty.",
 		"agree": "I agree to the",
 		"agree_and": "and",
-		"agree_name": "I agree to the Privacy Policy and Terms of Service",
-		"parent_title": "Ask a parent or guardian",
-		"parent_body": "You're under 18, so a parent or guardian needs to approve your account. Please show them this screen.",
-		"parent_points": [
-			"Everything stays on this device.",
-			"Friends will never see where {name} studies or their date of birth.",
-			"You can see, download or delete the data at any time in Settings, Data."
-		],
-		"parent_approve": "Approve"
+		"agree_name": "I agree to the Privacy Policy and Terms of Service"
 	},
 	"accounts": {
 		"title": "Your accounts",
@@ -653,12 +627,12 @@
 		"delete_title": "Delete {who}?",
 		"delete_body": "Its projects, walks, gifts and stats go for good. This can't be undone."
 	},
-	"podium": {
-		"rehomed": "{time} · rehomed"
+	"keyboard": {
+		"done": "Done",
+		"done_name": "Put the keyboard away"
 	},
 	"pet_card": {
 		"adopted": "Adopted {date}",
-		"kind_rehomed": "{kind} · rehomed",
 		"top_projects": "Top projects",
 		"top_pets": "Top pets"
 	},
@@ -666,7 +640,7 @@
 		"title": "Your data",
 		"where": "This is everything the app keeps about you. It all stays on this device, and nothing is sent to us.",
 		"profile": "Your account",
-		"profile_detail": "Your name, where you study, your date of birth, when you joined and your character.",
+		"profile_detail": "Your name, your birthday if you gave it, when you joined and your character.",
 		"projects": "Projects and pets",
 		"projects_detail": {
 			"one": "{n} project and {pets}, with their names, grades and colours.",
@@ -707,5 +681,10 @@
 		"character": "Character, head to toe",
 		"face": "Character's face",
 		"chart": "Focus time, {period}: {time}"
+	},
+	"input": {
+		"symbols": "Only letters and numbers, please.",
+		"symbols_spaces": "Only letters, numbers and spaces, please.",
+		"digits": "Only numbers, please."
 	}
 }

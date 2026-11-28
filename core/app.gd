@@ -3,8 +3,8 @@ extends Node
 ## asks the app shell to move between screens.
 
 ## Screens: the five panes ("focus", "gifts", "projects", "profile",
-## "stats"), the full-screen flows ("choose_focus", "walk", "finish",
-## "ended"), and "home", which closes any flow and returns to the focus pane.
+## "stats"), the full-screen flows ("choose_focus", "walk", "finish"),
+## and "home", which closes any flow and returns to the focus pane.
 ## The debug bar's time of day is being dragged: the sky follows.
 @warning_ignore("unused_signal")
 signal sky_moved
@@ -12,20 +12,18 @@ signal navigate(screen: String, params: Dictionary)
 ## A full-screen flow to build out of sight, ready for App.go() (see prepare()).
 signal prepare_screen(screen: String, params: Dictionary)
 signal state_changed
+## The app came back from the background mid-walk after a while away: the
+## walk is held until you say whether you were focused (see check_away()).
+signal came_back
 
 var state: GameState
 var rng := RandomNumberGenerator.new()
 ## Set when this launch found a save from another version: it was put aside
 ## (as .old) and a fresh one started, and the app says so.
 var save_reset := false
-## Set when this launch found a walk still running from before the app was
-## closed: {session, biome}. The shell shows the focus ended screen for it.
-var ended_walk := {}
-## Friends for the leaderboard and their profiles (the shape is in
-## Friends). Filled by the friends service once accounts exist (roadmap
-## phase 4); never saved locally. Debug builds give the first save slot
-## sample friends; a new slot starts with none.
-var friends: Array = []
+## Away from a walk (closed, or in the background) this long or more, the
+## app asks whether you were focused meanwhile; shorter, it just counts.
+const AWAY_ASK := 60
 ## The save slot in use (see SaveSlots).
 var slot := SaveSlots.FIRST
 ## True after Log out, until you create an account or pick one: the create
@@ -37,6 +35,12 @@ var signed_out := false
 var _facts := {}
 var _facts_key := ""
 var _changes := 0
+## The animals and places unlocked as of the last change, and for which
+## save, so a change that unlocks more can tell (see take_unlocks()).
+var _known_unlocks := {}
+var _known_for := 0
+## Unlocked since, waiting to be announced: [{type, id}].
+var _new_unlocks: Array = []
 ## The holiday last worked out, and for which minute and save (see holiday()).
 var _holidays: Array[String] = []
 var _holiday_key := ""
@@ -55,7 +59,6 @@ func _ready() -> void:
 	var index := SaveSlots.read_index()
 	slot = index["current"]
 	signed_out = index["signed_out"]
-	friends = _friends_for(slot)
 	if SaveSystem.out_of_date(SaveSlots.file(slot)):
 		SaveSystem.set_aside(SaveSlots.file(slot))
 		save_reset = true
@@ -64,17 +67,15 @@ func _ready() -> void:
 		state = _first_launch_state()
 		save()
 	elif state.active:
-		ended_walk = _end_left_walk()
+		# Closed mid-walk: the walk carries on, and the shell opens it.
+		check_away(state.active.left_at(SaveSystem.saved_unix(), now()))
 		save()
+	_note_unlocks()
 	var heartbeat := Timer.new()
 	heartbeat.wait_time = HEARTBEAT
 	heartbeat.autostart = true
 	heartbeat.timeout.connect(_on_heartbeat)
 	add_child(heartbeat)
-	# Every button grows a little under the pointer (HoverGrow).
-	get_tree().node_added.connect(func(n: Node):
-		if n is BaseButton:
-			HoverGrow.attach(n))
 
 
 func _notification(what: int) -> void:
@@ -85,6 +86,9 @@ func _notification(what: int) -> void:
 				if state.active:
 					state.active.last_seen_unix = now()
 				save()
+		NOTIFICATION_APPLICATION_RESUMED:
+			if state and state.active and check_away(state.active.last_seen_unix):
+				came_back.emit()
 
 
 ## While walking, notes every so often that the app is still open, so a walk
@@ -183,7 +187,7 @@ func has_accounts() -> bool:
 ## The create account screen's Create: fills in this slot if it has no name
 ## yet (a first launch keeps anything done so far), or else makes a new,
 ## empty slot with your settings from this one and moves into it.
-func create_account(username: String, institution: String, dob: String = "") -> void:
+func create_account(username: String, dob: String = "") -> void:
 	var index := SaveSlots.read_index()
 	if str(state.profile.get("username", "")).strip_edges() != "":
 		var id := SaveSlots.new_id(now(), rng, index["slots"])
@@ -196,7 +200,6 @@ func create_account(username: String, institution: String, dob: String = "") -> 
 	elif not (index["slots"] as Array).has(slot):
 		(index["slots"] as Array).append(slot)
 	state.profile["username"] = username.strip_edges()
-	state.profile["institution"] = institution.strip_edges()
 	state.profile["dob"] = dob
 	# When the privacy policy and terms were agreed to.
 	state.profile["agreed_unix"] = now()
@@ -255,7 +258,6 @@ func delete_slot(id: String) -> void:
 		fresh.settings = state.settings.duplicate(true)
 		slot = blank
 		state = fresh
-		friends = _friends_for(blank)
 		SaveSlots.write_index(index)
 		state_changed.emit()
 		return
@@ -268,17 +270,12 @@ func _enter_slot(id: String, next: GameState, index: Dictionary) -> void:
 	index["current"] = id
 	SaveSlots.write_index(index)
 	state = next
-	friends = _friends_for(id)
 	save_reset = false
-	ended_walk = {}
+	_note_unlocks()
 	# Only the slot in use can have a walk running, but just in case.
 	if state.active:
 		_end_left_walk()
 	_changed()
-
-
-func _friends_for(id: String) -> Array:
-	return Friends.sample() if OS.is_debug_build() and id == SaveSlots.FIRST else []
 
 
 # --- Achievements ------------------------------------------------------------
@@ -346,17 +343,27 @@ func add_pet(p: PetData) -> void:
 	_changed()
 
 
-## The pet leaves your pets for good, but still shows on the projects it
-## walked for.
-func rehome_pet(id: String) -> void:
-	var p := state.pet(id)
-	if p and not p.is_rehomed():
-		p.rehomed_unix = now()
+## Deletes the pet everywhere (GameState.remove_pet): it's gone from your
+## pets, your projects' podiums and the stats. Returns what restore_pet()
+## needs to undo it.
+func delete_pet(id: String) -> Dictionary:
+	var taken := state.remove_pet(id)
+	if not taken.is_empty():
 		_changed()
+	return taken
+
+
+## Undo for deleting a pet: it's back everywhere it was.
+func restore_pet(taken: Dictionary) -> void:
+	if taken.is_empty():
+		return
+	state.restore_pet(taken)
+	_changed()
 
 
 ## A name for a new pet of this animal that no pet of yours has yet:
-## "Dog 1", then "Dog 1 (2)", "Dog 1 (3)"...
+## "Dog 1", then "Dog 1 2", "Dog 1 3"... (names take only letters, numbers
+## and spaces: see TextGuard).
 func free_pet_name(animal_id: String) -> String:
 	var base := str(Content.animal(animal_id).get("name", ""))
 	var taken := {}
@@ -365,7 +372,7 @@ func free_pet_name(animal_id: String) -> String:
 	var pick := base
 	var n := 2
 	while taken.has(pick.to_lower()):
-		pick = "%s (%d)" % [base, n]
+		pick = "%s %d" % [base, n]
 		n += 1
 	return pick
 
@@ -500,15 +507,25 @@ func day_hour() -> float:
 ## How much it's night where you are (0 day, 1 night), easing over the
 ## twilight round sunrise and sunset (Outdoors.sun_hours()).
 func night() -> float:
+	return night_at(day_hour())
+
+
+## How much it's night at `hour` (hours past midnight) today.
+func night_at(hour: float) -> float:
 	var sun := Outdoors.sun_hours()
-	return DayCycle.night_at(day_hour(), sun.x, sun.y)
+	return DayCycle.night_at(fposmod(hour, 24.0), sun.x, sun.y)
 
 
 ## The sky now (DayCycle.at()), with the sun up while it's really up.
 func sky_look() -> Dictionary:
+	return sky_look_at(day_hour())
+
+
+## The sky at `hour` (hours past midnight) today.
+func sky_look_at(hour: float) -> Dictionary:
 	var sun := Outdoors.sun_hours()
 	var cycle := Content.day_cycle
-	return DayCycle.at(DayCycle.solar_hour(day_hour(), sun.x, sun.y, cycle), cycle)
+	return DayCycle.at(DayCycle.solar_hour(fposmod(hour, 24.0), sun.x, sun.y, cycle), cycle)
 
 
 ## Whether the app is in its dark colours: after sunset till sunrise. Tests
@@ -537,8 +554,20 @@ func debug_add_minutes(minutes: int) -> void:
 ## ordinary day. Debug builds can try one out from the debug bar
 ## ("debug_holiday": an id, or "none" for an ordinary day whatever the date).
 func holiday() -> String:
+	return holiday_now() if holiday_theme_on() else ""
+
+
+## The holiday on today whether or not it's dressing the app (the switch
+## in the focus screen's top right turns its look off), or "".
+func holiday_now() -> String:
 	var all := holidays()
 	return all[0] if not all.is_empty() else ""
+
+
+## Whether a holiday dresses the app up (settings "holiday_theme"; on
+## unless switched off). Its present and its pet come either way.
+func holiday_theme_on() -> bool:
+	return bool(state.settings.get("holiday_theme", true))
 
 
 ## Every holiday on now, the one the app dresses for first (your birthday
@@ -667,7 +696,6 @@ func finish_walk() -> Dictionary:
 	var pet := state.pet(clock.pet_id)
 	var animal_id := pet.animal_id if pet else ""
 
-	var before := unlocked_keys()
 	var pity := int(state.profile.get("walks_since_epic", 0))
 	var gift := GiftRoller.roll(seconds, Content.table_of(animal_id), pity, Content.drop_table, Content.gifts, rng)
 	state.profile["walks_since_epic"] = GiftRoller.next_pity_count(pity, seconds, gift.get("rarity", ""), Content.drop_table)
@@ -677,12 +705,7 @@ func finish_walk() -> Dictionary:
 		state.inventory[s.gift_id] = int(state.inventory.get(s.gift_id, 0)) + 1
 	state.active = null
 	_changed()
-	var unlocked: Array = []
-	for key in unlocked_keys():
-		if not before.has(key):
-			var bits: PackedStringArray = key.split(":")
-			unlocked.append({"type": bits[0], "id": bits[1]})
-	return {"session": s, "gift": gift, "unlocked": unlocked}
+	return {"session": s, "gift": gift, "unlocked": take_unlocks()}
 
 
 func cancel_walk() -> void:
@@ -690,15 +713,40 @@ func cancel_walk() -> void:
 	_changed()
 
 
-## A walk still running at launch means the app was closed (or killed) in
-## the middle of it. It stops where the app was last seen open and the time
-## still counts, but the pet never got to finish looking: no gift.
-func _end_left_walk() -> Dictionary:
+## The app was away from a running walk since `left` (unix seconds; it was
+## closed, or in the background). Long enough away (AWAY_ASK) and the walk
+## is held there until you say whether you were focused (answer_away());
+## the walk screen asks. True while there's a question to answer.
+func check_away(left: int) -> bool:
 	var clock := state.active
-	var s := _log_walk(clock, clock.left_at(SaveSystem.saved_unix(), now()), "")
+	if clock == null:
+		return false
+	if not clock.is_away() and not clock.is_paused() and left > 0 and now() - left >= AWAY_ASK:
+		clock.step_away(left)
+		_changed()
+	return clock.is_away()
+
+
+## How long the app was away from the walk it's asking about.
+func away_seconds() -> int:
+	return maxi(0, now() - state.active.away_unix) if state.active and state.active.is_away() else 0
+
+
+## Were you focused while the app was away? Yes counts that time; no
+## doesn't, but the walk carries on either way.
+func answer_away(focused: bool) -> void:
+	if state.active:
+		state.active.come_back(focused, now())
+		_changed()
+
+
+## A walk left running in a slot you're switching into stops where the app
+## was last seen open; its time still counts, with no gift.
+func _end_left_walk() -> void:
+	var clock := state.active
+	_log_walk(clock, clock.left_at(SaveSystem.saved_unix(), now()), "")
 	state.active = null
 	_changes += 1
-	return {"session": s, "biome": clock.biome_id}
 
 
 ## Logs a walk that ended at `end_unix`: its time goes on the days it
@@ -738,8 +786,35 @@ func _log_walk(clock: SessionClock, end_unix: int, gift_id: String) -> FocusSess
 
 func _changed() -> void:
 	_changes += 1
+	_note_unlocks()
 	save()
 	state_changed.emit()
+
+
+## Everything unlocked since this was last asked, [{type, id}] in the order
+## they came, and forgets them. Whatever unlocks it (a walk's time, a level,
+## a gift that finishes a table, a trade-in), each is handed out once, so
+## its popup shows once.
+func take_unlocks() -> Array:
+	var out := _new_unlocks
+	_new_unlocks = []
+	return out
+
+
+## Notes anything unlocked since the last change. A different save (just
+## loaded, switched to, started afresh) only sets where to count from, and
+## so does the debug "Unlock all" switch.
+func _note_unlocks() -> void:
+	var keys := unlocked_keys()
+	if _known_for == state.get_instance_id() and not debug_unlock_all():
+		for key in keys:
+			if not _known_unlocks.has(key):
+				var bits: PackedStringArray = key.split(":")
+				_new_unlocks.append({"type": bits[0], "id": bits[1]})
+	else:
+		_new_unlocks = []
+	_known_unlocks = keys
+	_known_for = state.get_instance_id()
 
 
 func _first_launch_state() -> GameState:
