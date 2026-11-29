@@ -8,7 +8,10 @@ extends Control
 ## green, a special day's name in its colour), then any deadlines as
 ## banners in their project's colour. Days are grouped into weeks by an
 ## outline; days gone by are greyed out; a special day has an outline in its
-## colour; a deadline washes its day in its project's colour.
+## colour, and a run of them (Christmas, Easter) shares one wide outline
+## with its name once; a deadline washes its day in its project's colour.
+## Everything scrolling is cut to the card's rounded inside, even while the
+## timetable turns on its side (a plain clip only cuts square to the screen).
 ## A category is as tall as its busiest day from today on needs (past days
 ## never count), up to half the room, taking it from quieter categories;
 ## past that its band scrolls up and down. Under the bands, "Add category".
@@ -83,10 +86,20 @@ var _add: Button
 var _window := Vector2i(1, 0)
 var _chips: Array[ActivityChip] = []
 var _special := {}
+## Runs of days in a row that are the same special day, in order
+## (Timetable.special_runs).
+var _runs: Array[Dictionary] = []
 var _deadline_days := {}
 var _built := false
 ## The day to show first once the grid has a size (show_day() before then).
 var _pending := -1
+## How round the card's inside corners are, so what scrolls is cut to match.
+var corner_radius := 12.0:
+	set(v):
+		if v != corner_radius:
+			corner_radius = v
+			if _built:
+				_scroll.queue_redraw()
 
 
 func _init() -> void:
@@ -110,6 +123,7 @@ func fill(state: GameState, today: int, now: int, bias: int) -> void:
 		var found := Timetable.special_days(d, Content.holidays, str(state.profile.get("dob", "")))
 		if not found.is_empty():
 			_special[d] = found
+	_runs = Timetable.special_runs(_special)
 	_deadline_days.clear()
 	for p in state.projects:
 		for unix in p.deadlines:
@@ -200,6 +214,9 @@ func _build() -> void:
 
 	_scroll = UI.scroll_area(true)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	# Its own drawing (the rounded mask) is what its contents show through.
+	_scroll.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	_scroll.draw.connect(_draw_mask)
 	_scroll.get_h_scroll_bar().value_changed.connect(func(_v): _on_scrolled())
 	add_child(_scroll)
 	_strip = Control.new()
@@ -333,6 +350,7 @@ func _lay_out(keep: int) -> void:
 	_on_scrolled()
 	_place_chips()
 	queue_redraw()
+	_scroll.queue_redraw()
 	_strip.queue_redraw()
 	_overlay.queue_redraw()
 	_corner.queue_redraw()
@@ -474,17 +492,31 @@ func _draw_strip() -> void:
 		if today:
 			_strip.draw_circle(Vector2(cx, 26.5), 12.5, UI.ACCENT, true, -1.0, true)
 		_centred(display, num, cx, 32.5, 17, UI.ON_ACCENT if today else (UI.INK_FAINT if past else UI.INK))
-		# Third line: a special day's name, else the month on its 1st.
-		var third := ""
-		var third_ink := UI.INK_FAINT
-		if _special.has(d):
-			third = _special[d][0]["name"]
-			third_ink = _special[d][0]["colour"]
-		elif int(Stats.day_date(d)["day"]) == 1:
-			third = months[int(Stats.day_date(d)["month"]) - 1].to_upper()
-			third_ink = UI.INK_SOFT
-		if third != "":
-			_centred(font, ActivityChip._fit(third, font, 10, _col - 6.0), cx, 45.0, 10, third_ink)
+		# Third line: the month on its 1st (a special day's name goes
+		# across its whole run, below).
+		if not _special.has(d) and int(Stats.day_date(d)["day"]) == 1:
+			_centred(font, months[int(Stats.day_date(d)["month"]) - 1].to_upper(), cx, 45.0, 10, UI.INK_SOFT)
+	# A special day's name, once for its run: over the part of it most on
+	# show (a run over a weekend is split by the gap between weeks, which
+	# the name shouldn't straddle), kept in view as it scrolls but never
+	# past the run's outline.
+	var left := float(_scroll.scroll_horizontal)
+	var right := left + _scroll.size.x
+	for run in _runs:
+		if run["to"] < shown.x or run["from"] > shown.y:
+			continue
+		var best := Vector2.ZERO
+		var best_seen := -INF
+		for part in _run_parts(run):
+			var seen := minf(part.y, right) - maxf(part.x, left)
+			if seen > best_seen + 0.5:
+				best = part
+				best_seen = seen
+		var text := ActivityChip._fit(run["name"], font, 10, best.y - best.x - 10.0)
+		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * 0.5 + 5.0
+		var cx := (maxf(best.x, left) + minf(best.y, right)) * 0.5
+		cx = clampf(cx, best.x + half, maxf(best.x + half, best.y - half))
+		_centred(font, text, cx, 45.0, 10, run["colour"])
 
 
 func _centred(font: Font, text: String, cx: float, baseline: float, fs: int, ink: Color) -> void:
@@ -492,8 +524,8 @@ func _centred(font: Font, text: String, cx: float, baseline: float, fs: int, ink
 	_strip.draw_string(font, Vector2(cx - w * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
 
-## Over everything: past days greyed out, deadline days washed in their
-## project's colour, special days outlined in theirs, and weeks outlined.
+## Over everything: past days greyed out, weeks outlined, and special days
+## outlined in their colour.
 func _draw_overlay() -> void:
 	var shown := _shown_days()
 	var h := _overlay.size.y
@@ -503,12 +535,6 @@ func _draw_overlay() -> void:
 		var start := maxf(0.0, _scroll.scroll_horizontal - 40.0)
 		if end > start:
 			_overlay.draw_rect(Rect2(start, 0.0, end - start, h), Color(UI.BG, 0.55))
-	for d in range(maxi(shown.x, _first), mini(shown.y, _last) + 1):
-		if _special.has(d):
-			var sb := UI.box(Color.TRANSPARENT, _special[d][0]["colour"], 10)
-			sb.set_border_width_all(2)
-			sb.draw_center = false
-			_overlay.draw_style_box(sb, Rect2(_x(d) + 2.0, 4.0, _col - 4.0, h - 8.0))
 	# Weeks.
 	var week := Stats.week_start(maxi(shown.x, _first))
 	while week <= mini(shown.y, _last):
@@ -519,6 +545,39 @@ func _draw_overlay() -> void:
 		var right := _x(week + 6) + _col + WEEK_GAP * 0.5 - 2.0
 		_overlay.draw_style_box(sb, Rect2(left, 1.0, right - left, h - 2.0))
 		week += 7
+	# Special days: one outline round each run, over the weeks' (a run
+	# over a weekend spans the gap between them).
+	for run in _runs:
+		if run["to"] < shown.x or run["from"] > shown.y:
+			continue
+		var sb := UI.box(Color.TRANSPARENT, run["colour"], 10)
+		sb.set_border_width_all(2)
+		sb.draw_center = false
+		var left := _x(run["from"]) + 2.0
+		_overlay.draw_style_box(sb, Rect2(left, 4.0, _x(run["to"]) + _col - 2.0 - left, h - 8.0))
+
+
+## Where a run of special days' name can go: one span of x per week it's in.
+func _run_parts(run: Dictionary) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var d: int = run["from"]
+	while d <= run["to"]:
+		var end := mini(run["to"], Stats.week_start(d) + 6)
+		out.append(Vector2(_x(d) + 2.0, _x(end) + _col - 2.0))
+		d = end + 1
+	return out
+
+
+## What scrolls shows only through this: the card's inside, its corners
+## on the right rounded to match (the bottom one too when nothing's under).
+func _draw_mask() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.WHITE
+	sb.anti_aliasing = true
+	sb.corner_radius_top_right = int(corner_radius)
+	if not _add.visible:
+		sb.corner_radius_bottom_right = int(corner_radius)
+	_scroll.draw_style_box(sb, Rect2(Vector2.ZERO, _scroll.size))
 
 
 ## The corner above the tabs: the month on show.
