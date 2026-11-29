@@ -38,6 +38,7 @@ static func to_dict(state: GameState) -> Dictionary:
 		"inventory": state.inventory,
 		"active": _active_dict(state.active),
 		"settings": state.settings,
+		"timetable": state.timetable.to_dict(),
 	}
 
 
@@ -96,6 +97,11 @@ static func from_dict(d: Dictionary) -> GameState:
 	if active is Dictionary:
 		state.active = SessionClock.from_dict(active)
 	state.settings.merge(d.get("settings", {}), true)
+	# Added after version 4 without a new version: a save from before it
+	# simply has no timetable yet.
+	var timetable = d.get("timetable", {})
+	if timetable is Dictionary:
+		state.timetable = TimetableData.from_dict(timetable)
 	return state
 
 

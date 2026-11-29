@@ -686,5 +686,14 @@
 		"symbols": "Only letters and numbers, please.",
 		"symbols_spaces": "Only letters, numbers and spaces, please.",
 		"digits": "Only numbers, please."
+	},
+	"timetable": {
+		"title": "Timetable",
+		"starter": {
+			"coursework": "Coursework",
+			"revision": "Revision",
+			"events": "Events",
+			"exercise": "Exercise"
+		}
 	}
 }
