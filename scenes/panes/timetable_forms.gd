@@ -63,21 +63,16 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 	show_day.call()
 	_put(form, _row(Text.t("timetable.day"), day_button))
 
-	# The category.
-	var cat_options := t.categories.map(func(c): return [c.id, c.name, c.colour])
-	var cats := ChoicePills.new(cat_options, draft.category_id)
-	cats.chosen.connect(func(id): draft.category_id = id)
-	_put(form, _labelled(Text.t("timetable.category"), cats))
-
-	# The project, and its target under it.
-	var projects := [["", Text.t("timetable.no_project"), null]]
+	# The project (with its target dropping down under it), then the
+	# category: both menus, each option with its colour.
+	var projects := [["", Text.t("timetable.no_project")]]
 	for p in App.state.active_projects():
 		projects.append([p.id, p.name, UI.series_colour(p.id)])
 	var old_project := App.state.project(draft.project_id)
 	if old_project and old_project.is_complete():
 		projects.append([old_project.id, old_project.name, UI.series_colour(old_project.id)])
-	var project_pills := ChoicePills.new(projects, draft.project_id)
-	_put(form, _labelled(Text.t("timetable.project"), project_pills))
+	var project_menu := Dropdown.new(projects, draft.project_id, false, "", false).as_field()
+	_put(form, _row(Text.t("timetable.project"), project_menu))
 	var target_box := UI.vbox(0)
 	var target_options := [["0", Text.t("timetable.no_target")]]
 	for mins in TARGETS:
@@ -112,14 +107,18 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 			draft.target_minutes = int(id)
 			custom_fold.slide_to(0.0, DROP))
 	show_custom.call()
-	project_pills.chosen.connect(func(id: String):
+	var cat_options := t.categories.map(func(c): return [c.id, c.name, c.colour])
+	var cat_menu := Dropdown.new(cat_options, draft.category_id, false, "", false).as_field()
+	cat_menu.chosen.connect(func(id: String, _r): draft.category_id = id)
+	_put(form, _row(Text.t("timetable.category"), cat_menu))
+	project_menu.chosen.connect(func(id: String, _r):
 		draft.project_id = id
 		target_fold.slide_to(1.0 if id != "" else 0.0, DROP)
 		# A project with a home category takes its activity there.
 		var home := t.category_for_project(id)
 		if home:
 			draft.category_id = home.id
-			cats.select(home.id))
+			cat_menu.select(home.id))
 
 	# How it repeats, and the parts that hang off that.
 	var repeats := []
@@ -235,10 +234,7 @@ static func _status(a: ActivityData, day: int, m: Modal, on_start_walk: Callable
 		if int(p["target"]) > 0:
 			col.add_child(UI.progress_line(p["fraction"], UI.SUCCESS if p["done"] else UI.series_colour(project.id), 6))
 		if not project.is_complete() and day == App.today() and on_start_walk.is_valid():
-			var walk := UI.button(Text.t("timetable.start_walk"), Callable(), "accent")
-			walk.icon = Icons.texture("walk", 20, Color.WHITE, 2.6)
-			# Sized to its words, so the walker sits beside them.
-			walk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			var walk := UI.icon_text_button("walk", Text.t("timetable.start_walk"), "accent")
 			walk.pressed.connect(func():
 				var from := walk.get_global_rect().get_center()
 				m.close(null)

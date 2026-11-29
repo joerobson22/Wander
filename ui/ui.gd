@@ -588,6 +588,29 @@ static func button(text: String, on_press: Callable, kind: String = "primary") -
 	return b
 
 
+## A button like button() with an icon right beside its words, the two
+## centred together however wide the button is (a Button's own icon sits
+## at its edge, away from centred words). They sink with the press.
+static func icon_text_button(icon: String, text: String, kind: String = "primary", on_press: Callable = Callable()) -> Button:
+	var b := button("", on_press, kind)
+	b.accessibility_name = text
+	var ink := b.get_theme_color("font_color")
+	var row := hbox(8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.add_child(icon_rect(icon, 20, ink))
+	var words := label(text, 17, ink, false, 800)
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(words)
+	b.add_child(row)
+	ignore_mouse(row)
+	b.custom_minimum_size.x = row.get_combined_minimum_size().x + 40.0
+	# Down with the face of the button while it's held.
+	b.button_down.connect(func(): row.position.y = DEPTH)
+	b.button_up.connect(func(): row.position.y = 0.0)
+	return b
+
+
 ## Words you can tap, in green with no fill, like a link ("Privacy Policy").
 static func text_link(text: String, on_press: Callable, size: int = 15) -> Button:
 	var b := button(text, on_press, "ghost")
