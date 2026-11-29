@@ -98,7 +98,8 @@ static func when_text(unix: int) -> String:
 
 ## Sets or moves project `id`'s deadline with the date picker (from the
 ## Projects screen or the timetable, so both work the same). A new one
-## starts a week from now at 9am; one already set can be taken away.
+## starts a week from now at 9am; one already set can be taken away (the
+## picker's bin).
 static func edit(id: String) -> void:
 	var p := App.state.project(id)
 	if p == null or p.is_complete():
@@ -106,12 +107,11 @@ static func edit(id: String) -> void:
 	var now := App.now()
 	var due := Timetable.deadline(p, now)
 	var start := due if due > 0 else DatePicker.moment(App.today() + 7, 9 * 60)
-	var extra := [[Text.t("deadline.remove"), -1, "quiet"]] if due > 0 else []
-	var m := DatePicker.pick_moment(Text.t("deadline.title", {"project": p.name}), start, now, extra)
+	var m := DatePicker.pick_moment(Text.t("deadline.title", {"project": p.name}), start, now, due > 0)
 	var got = await m.closed
 	if got == null:
 		return
-	if int(got) == -1:
+	if int(got) == DatePicker.DELETE:
 		App.remove_deadline(id)
 		Toast.show_text(Text.t("deadline.removed", {"project": p.name}), "flag")
 	else:

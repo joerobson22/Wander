@@ -328,11 +328,13 @@ static func edit_category(c: CategoryData) -> void:
 	name.custom_minimum_size.y = 50
 	_put(form, name)
 
-	var swatch := _field_button("", Text.t("timetable.change_colour"), func(): pass)
-	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
-		swatch.add_theme_color_override(k, Color.WHITE)
+	# The colour: a button that is just the colour, opening the picker.
+	var swatch := Button.new()
+	swatch.accessibility_name = Text.t("timetable.change_colour")
+	swatch.custom_minimum_size = Vector2(72, 44)
+	swatch.focus_mode = Control.FOCUS_ALL
 	var show_colour := func():
-		swatch.icon = Icons.texture("dot", 22, draft.colour)
+		UI.style_button(swatch, draft.colour, UI.ON_COLOUR, 16)
 	swatch.pressed.connect(func():
 		var got = await Modal.colour(Text.t("timetable.colour"), draft.colour, func(col: Color):
 			draft.colour = col
@@ -343,30 +345,49 @@ static func edit_category(c: CategoryData) -> void:
 	show_colour.call()
 	_put(form, _row(Text.t("timetable.colour"), swatch))
 
-	var options := []
-	for p in App.state.active_projects():
-		var label := p.name
-		var home := t.category_for_project(p.id)
-		if home and home.id != draft.id:
-			label = Text.t("timetable.project_in", {"project": p.name, "category": home.name})
-		options.append([p.id, label, UI.series_colour(p.id)])
-	if options.is_empty():
-		_put(form, _labelled(Text.t("timetable.default_projects"), UI.para(Text.t("timetable.no_projects_yet"), 14, UI.INK_FAINT)))
-	else:
-		var pills := ChoicePills.new(options, draft.projects.filter(func(id): return App.state.project(id) != null), true)
-		pills.chosen.connect(func(_id): draft.projects.assign(pills.picked))
-		var lines := UI.vbox(6)
-		lines.add_child(pills)
-		lines.add_child(UI.para(Text.t("timetable.default_projects_hint"), 13, UI.INK_FAINT))
-		_put(form, _labelled(Text.t("timetable.default_projects"), lines))
+	# The projects that go here: chips (tap one to take it off), and a +
+	# by the heading to add one of the rest.
+	draft.projects.assign(draft.projects.filter(func(id): return App.state.project(id) != null))
+	var head := UI.hbox(8)
+	var caption := UI.caption(Text.t("timetable.default_projects"))
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(caption)
+	var add := UI.ghost_button("plus", Text.t("timetable.add_project"), Callable(), UI.INK_SOFT, 32, 18)
+	head.add_child(add)
+	var section := UI.vbox(8)
+	section.add_child(head)
+	var chip_room := UI.vbox(0)
+	section.add_child(chip_room)
+	_put(form, section)
+	var parts := {}
+	var others := func() -> Array:
+		return App.state.active_projects().filter(func(p): return not p.id in draft.projects)
+	var show_chips := func():
+		for child in chip_room.get_children():
+			child.queue_free()
+		add.disabled = others.call().is_empty()
+		add.modulate.a = 0.35 if add.disabled else 1.0
+		if draft.projects.is_empty():
+			return
+		var options := draft.projects.map(func(id): return [id, App.state.project(id).name, UI.series_colour(id)])
+		var chips := ChoicePills.new(options, draft.projects.duplicate(), true)
+		chips.chosen.connect(func(id: String):
+			draft.projects.erase(id)
+			parts["show"].call())
+		chip_room.add_child(chips)
+	parts["show"] = show_chips
+	add.pressed.connect(func():
+		var got = await _pick_project(others.call(), draft.id).closed
+		if got is String:
+			draft.projects.append(got)
+			show_chips.call())
+	show_chips.call()
 
 	var buttons := UI.hbox(10)
 	if editing:
 		buttons.add_child(UI.round_button("bin", Text.t("timetable.delete_category"), func():
 			_delete_category(c, m), UI.DANGER, UI.ON_COLOUR, 50))
-	var cancel := UI.button(Text.t("common.cancel"), m.close.bind(null), "quiet")
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_child(cancel)
 	var save := UI.button(Text.t("common.save") if editing else Text.t("timetable.add"), Callable(), "accent")
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save.pressed.connect(func():
@@ -387,6 +408,30 @@ static func edit_category(c: CategoryData) -> void:
 	m.footer.add_child(buttons)
 	if not editing:
 		name.grab_focus.call_deferred()
+
+
+## A popup listing `projects` to add to a category (`category_id`), each
+## with its colour, and which category it's in now if another. Closes with
+## the picked project's id, or null.
+static func _pick_project(projects: Array, category_id: String) -> Modal:
+	var m := Modal.open(360)
+	m.header.add_child(m.heading_row(Text.t("timetable.add_project")))
+	var list := UI.vbox(8)
+	for p in projects:
+		var label: String = p.name
+		var home := App.state.timetable.category_for_project(p.id)
+		if home and home.id != category_id:
+			label = Text.t("timetable.project_in", {"project": p.name, "category": home.name})
+		var b := UI.button(label, m.close.bind(p.id), "quiet")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = 46
+		b.add_theme_font_size_override("font_size", 15)
+		b.icon = Icons.texture("dot", 12, Color.WHITE)
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+			b.add_theme_color_override(k, UI.series_colour(p.id))
+		list.add_child(b)
+	m.body.add_child(list)
+	return m
 
 
 static func _delete_category(c: CategoryData, m: Modal) -> void:

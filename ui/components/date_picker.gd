@@ -3,12 +3,19 @@ extends RefCounted
 ## The app's one date picker, a popup: the month's name between arrows to
 ## step through months, the days of the week, then the month's days in a
 ## grid (today ringed, the picked day filled in green, days before the
-## earliest allowed faded and not pressable). With a time, an hour and a
-## minute (in 5-minute steps) to nudge up and down sit under it. Cancel and
-## Done along the bottom; `extra` buttons (like "Remove deadline") go
-## above them. Used for deadlines, an activity's day and when a repeat ends.
+## earliest allowed faded and not pressable). The grid is always six weeks
+## tall, so the popup never changes height between months: the days either
+## side of the month fill it, faded (tapping one goes to its month). With a
+## time, an hour and a minute (in 5-minute steps) to nudge up and down sit
+## above Done; with `deletable`, a red bin sits left of Done (closing with
+## DELETE). The cross closes it without a change. Used for deadlines, an
+## activity's day and when a repeat ends.
 
 const CELL := 40
+## Weeks in the grid, whatever the month (the most a month can touch).
+const WEEKS := 6
+## What the popup closes with when the bin is pressed.
+const DELETE := -1
 const MINUTE_STEP := 5
 
 
@@ -17,14 +24,14 @@ const MINUTE_STEP := 5
 static func pick_day(title: String, day: int, earliest: int = -1) -> Modal:
 	var m := Modal.open(400)
 	var state := {"day": day, "month": Stats.month_start(day)}
-	_build(m, title, state, earliest, false, [])
+	_build(m, title, state, earliest, false, false)
 	return m
 
 
-## Picks a moment, a date and a time (unix). Closes with it, or null, or an
-## `extra` button's result: each extra is [text, result, kind].
+## Picks a moment, a date and a time (unix). Closes with it, or null, or
+## DELETE when `deletable` and the bin is pressed.
 ## Moments before `earliest_unix` can't be picked (0 for none).
-static func pick_moment(title: String, unix: int, earliest_unix: int = 0, extra: Array = []) -> Modal:
+static func pick_moment(title: String, unix: int, earliest_unix: int = 0, deletable: bool = false) -> Modal:
 	var m := Modal.open(400)
 	var bias := App.tz_bias()
 	var local := Time.get_datetime_dict_from_unix_time(unix + bias * 60)
@@ -33,7 +40,7 @@ static func pick_moment(title: String, unix: int, earliest_unix: int = 0, extra:
 	minutes = mini(roundi(minutes / float(MINUTE_STEP)) * MINUTE_STEP, 24 * 60 - MINUTE_STEP)
 	var state := {"day": day, "month": Stats.month_start(day), "minutes": minutes, "earliest_unix": earliest_unix}
 	var earliest := Stats.local_day(earliest_unix, bias) if earliest_unix > 0 else -1
-	_build(m, title, state, earliest, true, extra)
+	_build(m, title, state, earliest, true, deletable)
 	return m
 
 
@@ -42,7 +49,7 @@ static func moment(day: int, minutes: int) -> int:
 	return day * Stats.SECONDS_PER_DAY + minutes * 60 - App.tz_bias() * 60
 
 
-static func _build(m: Modal, title: String, state: Dictionary, earliest: int, with_time: bool, extra: Array) -> void:
+static func _build(m: Modal, title: String, state: Dictionary, earliest: int, with_time: bool, deletable: bool) -> void:
 	m.header.add_child(m.heading_row(title))
 	# Month name between its arrows.
 	var nav := UI.hbox(6)
@@ -81,14 +88,10 @@ static func _build(m: Modal, title: String, state: Dictionary, earliest: int, wi
 		for c in grid.get_children():
 			grid.remove_child(c)
 			c.queue_free()
-		for i in Stats.weekday(first):
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(CELL, CELL)
-			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			grid.add_child(gap)
 		var next_month := Stats.date_day(int(d["year"]), int(d["month"]) + 1, 1)
-		for day in range(first, next_month):
-			grid.add_child(_day_button(day, state, earliest))
+		var start := first - Stats.weekday(first)
+		for day in range(start, start + WEEKS * 7):
+			grid.add_child(_day_button(day, state, earliest, day < first or day >= next_month))
 		if with_time and state.has("done"):
 			var mins: int = state["minutes"]
 			state["hour_label"].text = "%02d" % floori(mins / 60.0)
@@ -106,8 +109,8 @@ static func _build(m: Modal, title: String, state: Dictionary, earliest: int, wi
 		state["month"] = Stats.period_next(state["month"], "month")
 		refresh.call())
 
+	# Along the bottom (never scrolled away): the time, then the bin and Done.
 	if with_time:
-		m.body.add_child(UI.divider())
 		var row := UI.hbox(8)
 		var time_label := UI.label(Text.t("date_picker.time"), 16, UI.INK_SOFT, false, 800)
 		state["time_label"] = time_label
@@ -126,15 +129,11 @@ static func _build(m: Modal, title: String, state: Dictionary, earliest: int, wi
 			refresh.call(), Text.t("date_picker.minute"))
 		state["minute_label"] = mins.get_meta("value")
 		row.add_child(mins)
-		m.body.add_child(row)
-
-	for e in extra:
-		var b := UI.button(str(e[0]), m.close.bind(e[1]), str(e[2]) if e.size() > 2 else "quiet")
-		m.footer.add_child(b)
+		m.footer.add_child(UI.divider())
+		m.footer.add_child(row)
 	var buttons := UI.hbox(10)
-	var cancel := UI.button(Text.t("common.cancel"), m.close.bind(null), "quiet")
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_child(cancel)
+	if deletable:
+		buttons.add_child(UI.round_button("bin", Text.t("date_picker.delete"), m.close.bind(DELETE), UI.DANGER, UI.ON_COLOUR, 50))
 	var done := UI.button(Text.t("common.done"), func():
 		m.close(moment(state["day"], state["minutes"]) if with_time else state["day"]), "accent")
 	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -144,8 +143,9 @@ static func _build(m: Modal, title: String, state: Dictionary, earliest: int, wi
 	refresh.call()
 
 
-## One day in the grid: a circle with its number.
-static func _day_button(day: int, state: Dictionary, earliest: int) -> Button:
+## One day in the grid: a circle with its number (faded when `outside`
+## the month on show; tapping it goes to its month).
+static func _day_button(day: int, state: Dictionary, earliest: int, outside: bool = false) -> Button:
 	var b := Button.new()
 	b.text = str(int(Stats.day_date(day)["day"]))
 	b.custom_minimum_size = Vector2(CELL, CELL)
@@ -153,7 +153,7 @@ static func _day_button(day: int, state: Dictionary, earliest: int) -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	var picked: bool = day == int(state["day"])
 	var today := day == App.today()
-	UI.style_button(b, UI.ACCENT if picked else Color.TRANSPARENT, UI.ON_ACCENT if picked else UI.INK, 999)
+	UI.style_button(b, UI.ACCENT if picked else Color.TRANSPARENT, UI.ON_ACCENT if picked else (UI.INK_FAINT if outside else UI.INK), 999)
 	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var sb := b.get_theme_stylebox(s) as StyleBoxFlat
 		sb.set_content_margin_all(0)
@@ -168,6 +168,8 @@ static func _day_button(day: int, state: Dictionary, earliest: int) -> Button:
 	b.accessibility_name = Stats.format_day(day)
 	b.pressed.connect(func():
 		state["day"] = day
+		if outside:
+			state["month"] = Stats.month_start(day)
 		state["refresh"].call())
 	return b
 

@@ -750,8 +750,7 @@
 		"colour": "Colour",
 		"change_colour": "Change the colour",
 		"default_projects": "Projects that go here",
-		"default_projects_hint": "Activities for these projects land in this category.",
-		"no_projects_yet": "No ongoing projects yet.",
+		"add_project": "Add a project",
 		"project_in": "{project} (in {category})",
 		"delete_category": "Delete this category",
 		"delete_category_title": "Delete {name}?",
@@ -766,7 +765,6 @@
 		"add": "Set a deadline",
 		"change": "{left} left, due {when}: change the deadline",
 		"title": "Deadline for {project}",
-		"remove": "Remove deadline",
 		"removed": "Removed {project}'s deadline",
 		"set_toast": "{project} is due {when}",
 		"when": "{weekday} {day} {month}, {time}"
@@ -779,6 +777,7 @@
 		"hour": "hour",
 		"minute": "minute",
 		"more": "Later {what}",
-		"less": "Earlier {what}"
+		"less": "Earlier {what}",
+		"delete": "Remove it"
 	}
 }
