@@ -106,6 +106,28 @@ func test_special_days() -> void:
 	eq(Timetable.special_days(Stats.date_day(2026, 6, 3), list, "").size(), 0, "ordinary day")
 
 
+func test_special_runs() -> void:
+	var list: Array = load_json("res://data/holidays.json")["holidays"]
+	var dob := "2000-12-25"
+	var special := {}
+	for d in range(Stats.date_day(2026, 12, 20), Stats.date_day(2027, 1, 3)):
+		var found := Timetable.special_days(d, list, "")
+		if not found.is_empty():
+			special[d] = found
+	var runs := Timetable.special_runs(special)
+	eq(runs.size(), 2, "Christmas is one run, New Year another")
+	eq([runs[0]["id"], runs[0]["from"], runs[0]["to"]], ["christmas", Stats.date_day(2026, 12, 24), Stats.date_day(2026, 12, 26)], "Christmas runs 24th to 26th")
+	eq(runs[1]["id"], "new_year", "New Year after")
+	# A birthday on Christmas Day splits it: the first special day wins.
+	special.clear()
+	for d in range(Stats.date_day(2026, 12, 23), Stats.date_day(2026, 12, 28)):
+		var found := Timetable.special_days(d, list, dob)
+		if not found.is_empty():
+			special[d] = found
+	eq(Timetable.special_runs(special).map(func(r): return r["id"]), ["christmas", "birthday", "christmas"], "birthday splits Christmas")
+	eq(Timetable.special_runs({}).size(), 0, "no special days, no runs")
+
+
 func test_saves_and_loads() -> void:
 	var s := GameState.new()
 	var c := CategoryData.new()

@@ -16,6 +16,7 @@ const DAYS_UPRIGHT := 4.0
 const DAYS_SIDEWAYS := 7.0
 const DAYS_WIDE := 7.0
 const TURN_TIME := 0.55
+const CARD_RADIUS := 22
 
 var _turn: Control
 var _grid: TimetableGrid
@@ -83,7 +84,7 @@ func build() -> void:
 			_tools.add_child(UI.round_button("category_add", Text.t("timetable.add_category"), func(): TimetableForms.edit_category(null), UI.SURFACE, UI.INK, TOOL_SIZE))
 		_tools.add_child(_toggle_button(TOOL_SIZE))
 		_turn.add_child(_tools)
-	var card := UI.card(UI.SURFACE, 10, 22)
+	var card := UI.card(UI.SURFACE, 10, CARD_RADIUS)
 	_card = card
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(card)
@@ -207,7 +208,11 @@ func _compact(t: float) -> void:
 	if is_instance_valid(_grid) and _grid.show_add != (t < 0.5):
 		_grid.show_add = t < 0.5
 	var sb := _card.get_theme_stylebox("panel") as StyleBoxFlat
-	sb.set_content_margin_all(roundf(lerpf(10.0, 6.0, t)))
+	var pad := roundf(lerpf(10.0, 6.0, t))
+	sb.set_content_margin_all(pad)
+	# What scrolls in the grid is cut to the card's inside corners.
+	if is_instance_valid(_grid):
+		_grid.corner_radius = CARD_RADIUS - pad
 
 
 func _upright_rect() -> Rect2:

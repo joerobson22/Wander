@@ -207,3 +207,20 @@ static func special_days(day: int, list: Array, dob: String) -> Array:
 				out.append({"id": str(h["id"]), "name": str(h.get("name", "")), "colour": Color(str(h["colour"]))})
 				break
 	return out
+
+
+## Groups special days ({day: special_days()}) into runs of days in a row
+## whose first special day is the same one, so a holiday of several days
+## (Christmas, Easter) is drawn as one: [{"id", "from", "to", "name",
+## "colour"}, ...] in order.
+static func special_runs(special: Dictionary) -> Array[Dictionary]:
+	var days := special.keys()
+	days.sort()
+	var out: Array[Dictionary] = []
+	for d in days:
+		var s: Dictionary = special[d][0]
+		if not out.is_empty() and out[-1]["to"] == d - 1 and out[-1]["id"] == s["id"]:
+			out[-1]["to"] = d
+		else:
+			out.append({"id": s["id"], "from": d, "to": d, "name": s["name"], "colour": s["colour"]})
+	return out

@@ -27,6 +27,20 @@ func _run() -> void:
 		var pane: Node = main._panes[Vector2i(1, 1)]
 		check(pane.visible and pane.shown, "the timetable shows (%s)" % tag)
 		check(pane._grid.first_shown() == app.today(), "the timetable opens on today (%s)" % tag)
+		# Christmas (three days) and Easter (over a weekend) as one outline.
+		for holiday in ["christmas", "easter"]:
+			var day := _next_day(holiday)
+			if day < 0:
+				continue
+			pane._grid.show_day(day - 1)
+			await _wait(20)
+			await _shot("%s_%s" % [tag, holiday])
+			# Part scrolled off: the name stays on show.
+			pane._grid._scroll.scroll_horizontal += int(pane._grid._col * 1.6)
+			await _wait(20)
+			await _shot("%s_%s_scrolled" % [tag, holiday])
+		pane._grid.show_day(app.today())
+		await _wait(20)
 		app.go("projects")
 		await _wait(50)
 		await _shot("%s_projects" % tag)
@@ -73,6 +87,13 @@ func _run() -> void:
 			await _shot("phone_turning")
 			await _wait(40)
 			await _shot("phone_sideways")
+			var xmas := _next_day("christmas")
+			if xmas >= 0:
+				pane._grid.show_day(xmas - 1)
+				await _wait(20)
+				await _shot("phone_sideways_christmas")
+				pane._grid.show_day(app.today())
+				await _wait(20)
 			forms.edit_activity(app.state.timetable.activity("a_stats"), app.today(), Callable())
 			await _wait(40)
 			await _shot("phone_sideways_popup")
@@ -99,6 +120,17 @@ func _run() -> void:
 	app.set_setting("debug_hour", -1.0)
 	print("TIMETABLE SHOTS FAIL" if _failed else "TIMETABLE SHOTS OK")
 	quit(1 if _failed else 0)
+
+
+## The first day of the next run of a special day, or -1 past a year.
+func _next_day(id: String) -> int:
+	var today: int = _app().today()
+	var list: Array = root.get_node("Content").holidays
+	for d in range(today, today + 366):
+		for found in _class("res://core/timetable.gd").special_days(d, list, ""):
+			if found["id"] == id:
+				return d
+	return -1
 
 
 ## The rest of the popups, on a phone: the repeat question, deleting a
