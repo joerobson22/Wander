@@ -27,7 +27,9 @@ var _card: PanelContainer
 ## On its side: the same two buttons, beside the timetable in the room
 ## kept clear for the map (its own left), at the top.
 var _tools: VBoxContainer
-const TOOLS_X := -62.0
+const TOOLS_X := -60.0
+## The buttons beside it are a little smaller, so three fit above the map.
+const TOOL_SIZE := 40
 ## 0 upright to 1 on its side (animates).
 var _t := 0.0
 var _day_seen := 0
@@ -72,10 +74,14 @@ func build() -> void:
 	_head_fold = Fold.new(head_room, 1.0)
 	col.add_child(_head_fold)
 	if App.phone_layout():
-		_tools = UI.vbox(10)
+		_tools = UI.vbox(8)
 		_tools.position = Vector2(TOOLS_X, 0.0)
-		_tools.add_child(UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, 44))
-		_tools.add_child(_toggle_button())
+		_tools.add_child(UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, TOOL_SIZE))
+		# "Add category" comes here too: under the timetable there's no
+		# room for it on its side.
+		if App.state.timetable.categories.size() < TimetableData.MAX_CATEGORIES:
+			_tools.add_child(UI.round_button("category_add", Text.t("timetable.add_category"), func(): TimetableForms.edit_category(null), UI.SURFACE, UI.INK, TOOL_SIZE))
+		_tools.add_child(_toggle_button(TOOL_SIZE))
 		_turn.add_child(_tools)
 	var card := UI.card(UI.SURFACE, 10, 22)
 	_card = card
@@ -151,8 +157,8 @@ func _flip() -> void:
 		_grid.show_day(keep)
 
 
-func _toggle_button() -> Button:
-	var b := UI.round_button("rotate", Text.t("timetable.turn"), _flip, UI.SURFACE, UI.INK, 44)
+func _toggle_button(across: int = 44) -> Button:
+	var b := UI.round_button("rotate", Text.t("timetable.turn"), _flip, UI.SURFACE, UI.INK, across)
 	b.add_to_group("timetable_turn")
 	_style_toggle(b)
 	return b
@@ -188,8 +194,8 @@ func _place(t: float) -> void:
 
 
 ## On its side there's little height, so the title row folds away (its
-## buttons fade in beside the timetable instead), "Add category" hides and
-## the card's padding slims down.
+## buttons fade in beside the timetable instead, with "Add category" from
+## under it) and the card's padding slims down.
 func _compact(t: float) -> void:
 	if not is_instance_valid(_head_fold):
 		return

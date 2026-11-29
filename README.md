@@ -152,7 +152,7 @@ smaller than 800 × 560 points, so layouts never squash.
   Tap a chip to edit it, tick it done by hand, delete it, or start a walk
   on it today (backing out returns here). Tap a category's tab to rename
   it, recolour it or pick the projects that land in it; "Add category"
-  adds up to six. Deadlines show as banners on their day. Busy categories
+  (under the bands, or beside the timetable on its side) adds up to six. Deadlines show as banners on their day. Busy categories
   get more height; past days don't count. On phones the rotate button
   turns just the timetable on its side to show 7 days instead of 4.
 

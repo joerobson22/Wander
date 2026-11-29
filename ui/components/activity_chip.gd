@@ -5,7 +5,7 @@ extends Control
 ## stripe of it down the left edge; with a
 ## target its bar along the bottom fills in that colour as you focus on the
 ## project that day, and once the target's met (or it's ticked off by hand)
-## the whole chip turns green with a tick before the name. One for a project
+## the whole chip turns green with a tick on its corner. One for a project
 ## with no target shows the day's focus on the project instead ("45m").
 ## One that isn't for a project is plain paper. Names wrap onto a second
 ## line when the chip is tall enough. Tap it to edit it.
@@ -127,8 +127,6 @@ func _draw() -> void:
 	var font := UI.font(false, 800)
 	var fs := 12
 	var line_h := 13.0
-	if green:
-		x += 14.0
 	# Right: the time worked with no target.
 	var tail := ""
 	if project and _target == 0 and _seconds >= 60:
@@ -145,11 +143,17 @@ func _draw() -> void:
 	elif tail != "" and lines.size() > 1:
 		lines = [lines[0], tail]
 	var top := (room - line_h * lines.size()) * 0.5 + 3.0
-	if green:
-		draw_texture(Icons.texture("check", 13, ink, 3.0), Vector2(x - 15.0, top + (line_h - 13.0) * 0.5))
 	for i in lines.size():
 		var faded := tail != "" and i == 1
 		draw_string(font, Vector2(x, top + line_h * i + fs * 0.9), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11 if faded else fs, Color(ink, 0.7) if faded else ink)
+	# Done: a tick on its top right corner, clear of the name.
+	if _green > 0.0:
+		var at := Vector2(size.x - 3.0, 3.0)
+		var a := clampf(_green * 2.0 - 1.0, 0.0, 1.0)
+		draw_circle(at, 8.5, Color(UI.SURFACE, a))
+		draw_circle(at, 8.5, Color(UI.SUCCESS, a), false, 1.5, true)
+		var tick := Icons.texture("check", 11, Color(UI.SUCCESS, a), 3.2)
+		draw_texture(tick, at - Vector2(5.5, 5.5))
 	# The bar along the bottom.
 	if bar:
 		var track := Rect2(x, size.y - BAR - 6.0, size.x - x - 7.0, BAR)

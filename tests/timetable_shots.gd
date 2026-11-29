@@ -72,6 +72,8 @@ func _run() -> void:
 			await _wait(20)
 			pane._flip()
 			await _wait(60)
+	await _more_popups()
+	await _done_activities()
 	app.set_setting("debug_phone_view", false)
 	app.set_setting("debug_theme", "dark")
 	await _wait(30)
@@ -82,6 +84,81 @@ func _run() -> void:
 	app.set_setting("debug_hour", -1.0)
 	print("TIMETABLE SHOTS FAIL" if _failed else "TIMETABLE SHOTS OK")
 	quit(1 if _failed else 0)
+
+
+## The rest of the popups, on a phone: the repeat question, deleting a
+## category, picking a day, a category's colour, and "Add category" beside
+## the timetable on its side.
+func _more_popups() -> void:
+	var app := _app()
+	app.set_setting("debug_phone_view", true)
+	await _wait(40)
+	app.go("timetable")
+	await _wait(60)
+	var forms := _class("res://scenes/panes/timetable_forms.gd")
+	var modal := _class("res://ui/modal.gd")
+	forms._ask_scope(false)
+	await _wait(40)
+	await _shot("phone_repeat_question")
+	_close_modal()
+	await _wait(20)
+	var words := _class("res://core/text.gd")
+	modal.confirm(words.t("timetable.delete_category_title", {"name": "Events"}),
+		words.count("timetable.delete_category_body", 2), words.t("common.delete"))
+	await _wait(40)
+	await _shot("phone_delete_category")
+	_close_modal()
+	await _wait(20)
+	_class("res://ui/components/date_picker.gd").pick_day("Which day?", app.today() + 3, -1)
+	await _wait(40)
+	await _shot("phone_pick_day")
+	_close_modal()
+	await _wait(20)
+	forms.edit_category(null)
+	await _wait(40)
+	await _shot("phone_new_category")
+	_close_modal()
+	await _wait(20)
+	var pane: Node = _main()._panes[Vector2i(1, 1)]
+	pane._flip()
+	await _wait(70)
+	await _shot("phone_sideways_tools")
+	pane._flip()
+	await _wait(70)
+
+
+## Activities met and ticked: focus on today's projects, one ticked by hand,
+## then a visit that fills the bars (mid-way, with confetti, and after).
+func _done_activities() -> void:
+	var app := _app()
+	var t: Object = app.state.timetable
+	var today: int = app.today()
+	var projects: Array = app.state.projects
+	app.go("projects")
+	await _wait(50)
+	# Chapter 2 edits (30m) met, Spanish vocab (1h) part way, the dinner ticked.
+	for id in ["a_diss", "a_span", "a_stats"]:
+		t.seen[t.key(id, today)] = 0.0
+	app.state.log_focus(today, projects[0].id, app.state.pets[0].id if not app.state.pets.is_empty() else "", "forest", 1800)
+	app.state.log_focus(today, projects[1].id, app.state.pets[0].id if not app.state.pets.is_empty() else "", "forest", 2400)
+	t.done[t.key("a_bday", today + 1)] = true
+	app.state_changed.emit()
+	await _wait(20)
+	app.go("timetable")
+	await _wait(70)
+	await _shot("phone_filling")
+	for i in 6:
+		await _wait(6)
+		await _shot("phone_confetti_%d" % i)
+	await _wait(90)
+	await _shot("phone_done")
+	var stats: Object = t.activity("a_diss")
+	var forms := _class("res://scenes/panes/timetable_forms.gd")
+	forms.edit_activity(stats, today, func(_a, _d, _f): pass)
+	await _wait(40)
+	await _shot("phone_edit_done")
+	_close_modal()
+	await _wait(20)
 
 
 ## A timetable like a revision plan: four categories, projects in some,
