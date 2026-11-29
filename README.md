@@ -28,18 +28,20 @@ macOS, Windows, Linux and Steam from one project. See [ROADMAP.md](ROADMAP.md).
 
 ## How it's laid out
 
-The app is five screens arranged like a plus sign. Swipe between them, give
+The app is five screens arranged like a plus sign, with a sixth (the
+timetable) in the corner between Projects and Stats. Swipe between them, give
 the mouse wheel or trackpad a small flick (a list under the pointer scrolls
 first; once it's at its end, a fresh flick moves on), use
 the arrow keys on a keyboard (Esc comes back to the middle; Tab and
 Shift+Tab step through what you can press on screen, or in the popup on top,
 and Enter or Space presses it), click the big
 faint arrows at the screen's edges (computers only: one on every side of the
-focus screen, and one back home on the others), or use the little map in the
+focus screen, and one back home on the others, plus one each way between
+Stats, Projects and the timetable), or use the little map in the
 bottom left corner, which shows where you are. It grows up and to the right
 into a tile per screen, each with its icon (a home for focus, a present for
-gifts, a tick for completed, a person for your profile and a bar chart for
-stats). With a mouse it grows while the pointer is over it and shrinks a
+gifts, a tick for completed, a person for your profile, a bar chart for
+stats and a calendar for the timetable). With a mouse it grows while the pointer is over it and shrinks a
 moment after it leaves; on phones tap it to grow it, and tap it again (or
 anywhere else) to shrink it. Pick a tile to go there.
 
@@ -58,9 +60,9 @@ smaller than 800 × 560 points, so layouts never squash.
 ```
                  Profile
                     ↑
-    Gifts   ←   Focus orb   →   Completed
-                    ↓
-                  Stats
+    Gifts   ←   Focus orb   →   Stats
+                    ↓             ↓
+                 Projects   →   Timetable
 ```
 
 - **Focus** (middle): a greeting (from a long list in `data/text.json`)
@@ -103,7 +105,11 @@ smaller than 800 × 560 points, so layouts never squash.
   same option again to reverse it. Grades sort best first across scales (a
   First, an A* and a 9 share the top band, university first). Tap the circled
   "?" in a panel's corner to give it a GCSE, A-Level or university grade, and
-  tap the grade to change it.
+  tap the grade to change it. Ongoing projects have a deadline there
+  instead: a circled flag to set one, then a badge with the time left
+  ("12d", "7h"), green over a week, amber from two days, red under two,
+  with the due date muted under it. Tap it to move or remove it. Once it
+  passes the badge goes and a new one can be set.
 - **Profile** (up): one card with your character (the pencil customises it),
   your level badge in the bottom left (it shines under the pointer; tap it
   for every reward) and your XP along the bottom. Beside it, your details at
@@ -131,6 +137,24 @@ smaller than 800 × 560 points, so layouts never squash.
   beside it (any missed day ends it); tap it for your best streak, under a
   gold trophy. The chart has the screen to itself (friends are parked until
   online accounts arrive). The page never scrolls.
+- **Timetable** (right of Projects, below Stats; hidden until you've a
+  project): a plan of your days, like a revision spreadsheet. Categories
+  (Coursework, Revision, Events and Exercise to start) are bands down the
+  left, their names up coloured tabs; days run across, today first, past
+  days greyed off to the left (back to when you joined) and a year ahead to
+  the right, each week outlined. Your birthday and the holidays Wander
+  celebrates get coloured outlines. The + adds an activity: a name, a day,
+  a category, a project if you like (with a target time), and a repeat
+  (daily, weekdays, weekly or picked days, until a date). Each shows as a
+  chip; a project's is washed in its Stats colour and its bar fills as you
+  focus on that project that day, turning green with a tick at its target.
+  Visit after a walk and the bars fill up, with confetti for any newly met.
+  Tap a chip to edit it, tick it done by hand, delete it, or start a walk
+  on it today (backing out returns here). Tap a category's tab to rename
+  it, recolour it or pick the projects that land in it; "Add category"
+  adds up to six. Deadlines show as banners on their day. Busy categories
+  get more height; past days don't count. On phones the rotate button
+  turns just the timetable on its side to show 7 days instead of 4.
 
 On a walk, the button in the corner is a pie chart of the gift your pet will
 bring back. For the first ten minutes a dark green slice sweeps round; then it
@@ -252,6 +276,8 @@ included), picks a place (and tries a locked one), adopts a pet, walks for
 to fetch, and switches to dark mode and back.
 CI runs all three on every push (`.github/workflows/ci.yml`). With a display,
 `-s tests/smoke.gd -- --shots=<dir>` saves a screenshot of each step.
+`-s tests/timetable_shots.gd -- --shots=<dir>` fills a sample timetable and
+pictures it upright, on its side, on a computer and dark, with its popups.
 
 ## Layout
 
@@ -273,18 +299,22 @@ core/            game logic, no UI
   levels.gd        XP per walk, and levels from the XP total
   unlocks.gd       what unlocks each animal and place, and how far along you are
   stats.gd         weekly totals, records, streaks (from the focus time per day)
+  timetable.gd     activities on a day, progress toward targets, deadlines,
+                   special days, how much height each category gets
   achievements.gd  achievements and how far along each one is
   legal.gd         privacy policy and terms (legal/), dates of birth, your data, licences
   collection.gd    the gifts screen's rings: discovered, gift tables, cosmetics
   display.gd       the computer window: mode, size, minimum, debug phone view
-  models/          ProjectData, FocusSession resources
+  models/          ProjectData, FocusSession resources; timetable,
+                   category and activity data
 data/            all content: animals, gifts, drop table, places (biomes),
                  levels, cosmetics, grades, achievements, and text.json
                  (every word on screen, home greetings and walk quotes)
 scenes/
   main.gd          the app shell: panes, swiping, minimap, edge arrows,
                    flows, popups
-  panes/           focus, gifts, projects, profile, stats (and their base, Pane)
+  panes/           focus, gifts, projects, profile, stats, timetable and its
+                   popups (and their base, Pane)
   choose_focus/    choosing and adopting pets
   walk/            the walk, its chunked scenery, focus complete
   customise/       the character popup
@@ -295,7 +325,9 @@ ui/
   components/      orb, minimap, edge arrow, carousel, gift tile, grid, shelf and
                    details popup, medal card, stat panel, gift button,
                    profile card pieces,
-                   project panel, character and animal drawings, ...
+                   project panel, character and animal drawings, timetable
+                   grid, activity chip, deadline button, date picker,
+                   choice pills, fold, confetti, ...
 tests/           headless unit tests and the smoke run
 ```
 
@@ -399,6 +431,9 @@ art keeps its placeholder:
   Drop an `.mp3` with the same name into `assets/sounds/` and it's used instead.
 
 ## Key decisions
+
+The timetable's words are in [CONTEXT.md](CONTEXT.md) and its bigger
+choices in [docs/adr/](docs/adr/).
 
 - **Honest time.** Walk length is always `now - start - paused`, from saved
   timestamps, so backgrounding or sleep can't corrupt it. While you walk, the

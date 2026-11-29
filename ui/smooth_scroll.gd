@@ -39,6 +39,9 @@ var _press_at := Vector2.ZERO
 var _drag_bar: ScrollBar
 var _drag_from := 0.0
 var _drag_axis := 1
+## Turns the pointer's movement into the dragged list's own directions, for
+## a list that's turned (the timetable on its side).
+var _drag_turn := Transform2D.IDENTITY
 var _drag_speed := 0.0
 var _drag_time := 0
 var _drag_last := 0.0
@@ -105,20 +108,23 @@ static func _drags_itself(c: Control) -> bool:
 ## way the pointer went; with none, leaves the drag to whatever wants it.
 func _try_drag(pos: Vector2) -> void:
 	var d := pos - _press_at
-	var axis := 0 if absf(d.x) > absf(d.y) else 1
-	var along := d[axis]
-	var bar := _bar_under(_press_at, axis, along)
-	if bar == null:
+	var found := _bar_under(_press_at, d)
+	if found.is_empty():
 		_pressed = false
 		return
+	var bar: ScrollBar = found["bar"]
 	_stop(bar)
 	_drag_bar = bar
-	_drag_axis = axis
+	_drag_axis = found["axis"]
+	_drag_turn = found["turn"]
 	# Carry on from here, so the list doesn't jump by the slop.
-	_drag_from = bar.value + along
+	_drag_from = bar.value + float(found["along"])
 	_drag_speed = 0.0
 	_drag_time = Time.get_ticks_usec()
 	_drag_last = bar.value
+	# The list has the pointer now: nothing else (a swipe between screens)
+	# takes the drag, not even the cancelling move pushed far off below.
+	Gestures.claimed = true
 	_cancel_press()
 	get_viewport().set_input_as_handled()
 	_drag_to(pos)
@@ -129,7 +135,7 @@ func _drag_to(pos: Vector2) -> void:
 		_drag_bar = null
 		return
 	var most := maxf(_drag_bar.min_value, _drag_bar.max_value - _drag_bar.page)
-	_drag_bar.value = clampf(_drag_from - (pos - _press_at)[_drag_axis], _drag_bar.min_value, most)
+	_drag_bar.value = clampf(_drag_from - _drag_turn.basis_xform(pos - _press_at)[_drag_axis], _drag_bar.min_value, most)
 	var now := Time.get_ticks_usec()
 	var dt := maxf((now - _drag_time) / 1000000.0, 0.001)
 	_drag_speed = lerpf(_drag_speed, (_drag_bar.value - _drag_last) / dt, 0.4)
@@ -155,17 +161,25 @@ func _let_go() -> void:
 	set_process(true)
 
 
-## The bar of the innermost visible list at `pos` that can still scroll
-## along `axis` the way a drag of `along` pixels pushes it, or null.
-func _bar_under(pos: Vector2, axis: int, along: float) -> ScrollBar:
-	var found: ScrollBar = null
+## The innermost visible list at `pos` that can still scroll the way a
+## drag of `d` pushes it, as {"bar", "axis" (0 across, 1 down, in the list's
+## own directions), "along" (the drag along that axis), "turn" (screen to
+## list)}, or {} for none. A list that's turned (rotated) is dragged along
+## its own axes.
+func _bar_under(pos: Vector2, d: Vector2) -> Dictionary:
+	var found := {}
 	var stack: Array[Node] = [get_tree().root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		stack.append_array(n.get_children())
 		var sc := n as ScrollContainer
-		if sc == null or not sc.is_visible_in_tree() or not sc.get_global_rect().has_point(pos):
+		if sc == null or not sc.is_visible_in_tree():
 			continue
+		var hit := Gestures.local_drag(sc, pos, d)
+		if hit.is_empty():
+			continue
+		var axis: int = hit["axis"]
+		var along: float = hit["along"]
 		var mode := sc.horizontal_scroll_mode if axis == 0 else sc.vertical_scroll_mode
 		var bar: ScrollBar = [sc.get_h_scroll_bar(), sc.get_v_scroll_bar()][axis]
 		if mode == ScrollContainer.SCROLL_MODE_DISABLED or bar.max_value - bar.page <= bar.min_value:
@@ -174,8 +188,8 @@ func _bar_under(pos: Vector2, axis: int, along: float) -> ScrollBar:
 		# Dragging up or left shows more further on. A few pixels' slack, as
 		# the app shell gives swipes, so a list only just at its end lets go.
 		if (along < 0.0 and bar.value < most - 8.0) or (along > 0.0 and bar.value > bar.min_value + 8.0):
-			if found == null or found.get_parent().is_ancestor_of(sc):
-				found = bar
+			if found.is_empty() or (found["bar"] as ScrollBar).get_parent().is_ancestor_of(sc):
+				found = {"bar": bar, "axis": axis, "along": along, "turn": hit["turn"]}
 	return found
 
 

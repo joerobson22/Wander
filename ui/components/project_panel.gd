@@ -12,7 +12,8 @@ extends PanelContainer
 ## the panel to open it out downwards, and its header to fold it back.
 ## With `gradeable`, a completed project's grade is a button: a circled "?"
 ## until it has a grade, then its grade badge; either asks for a grade
-## (`grade_pressed`). `flat` drops its own box, for a panel that is the
+## (`grade_pressed`). An ongoing one has its deadline there instead
+## (DeadlineButton): a circled flag until it has one, then the time left. `flat` drops its own box, for a panel that is the
 ## whole of a popup; `on_close` puts a close button in its top right
 ## corner, after the grade.
 
@@ -27,7 +28,7 @@ const FOLD_TIME := 0.3
 
 var project_id := ""
 var _header: Control
-var _fold: _Fold
+var _fold: Fold
 var _folds := false
 
 
@@ -77,6 +78,10 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 		grade_button = _GradeButton.new(p.grade if graded else "")
 		grade_button.pressed.connect(func(): grade_pressed.emit(project_id))
 		top.add_child(grade_button)
+	var deadline_button: DeadlineButton = null
+	if gradeable and not p.is_complete():
+		deadline_button = DeadlineButton.new(p)
+		top.add_child(deadline_button)
 	elif graded:
 		var badge := UI.grade_badge(p.grade, 42)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -94,11 +99,11 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	var room := MarginContainer.new()
 	room.add_theme_constant_override("margin_top", 12)
 	room.add_child(body)
-	_fold = _Fold.new(room, 0.0 if folds and not open else 1.0)
+	_fold = Fold.new(room, 0.0 if folds and not open else 1.0)
 	col.add_child(_fold)
 	body.add_child(_rarity_counts(App.state.project_gifts(p.id)))
 	body.add_child(UI.divider())
-	var stops: Array[Control] = [grade_button, close_button]
+	var stops: Array[Control] = [grade_button, deadline_button, close_button]
 	if App.phone_layout():
 		var one := _one_podium(p)
 		body.add_child(one)
@@ -318,42 +323,3 @@ class _Rule extends Control:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
 			queue_redraw()
-
-
-## Holds a panel's body and shows `open` (0..1) of its height, so the body
-## slides out downwards from under the header and back. Clips while it's
-## part way.
-class _Fold extends Container:
-	var open := 1.0
-	var target := 1.0
-	var _body: Control
-
-	func _init(body: Control, start: float) -> void:
-		_body = body
-		add_child(body)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_set_open(start)
-		target = start
-
-	func slide_to(to: float, seconds: float) -> void:
-		target = to
-		if seconds <= 0.0:
-			Motion.tween(self, "fold").kill()
-			_set_open(to)
-			return
-		Motion.method(self, "fold", _set_open, open, to, seconds)
-
-	func _set_open(v: float) -> void:
-		open = v
-		clip_contents = v < 0.999
-		_body.modulate.a = clampf(v * 1.6, 0.0, 1.0)
-		_body.visible = v > 0.001
-		update_minimum_size()
-
-	func _get_minimum_size() -> Vector2:
-		var m := _body.get_combined_minimum_size()
-		return Vector2(m.x, roundf(m.y * open))
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_SORT_CHILDREN:
-			fit_child_in_rect(_body, Rect2(Vector2.ZERO, Vector2(size.x, _body.get_combined_minimum_size().y)))

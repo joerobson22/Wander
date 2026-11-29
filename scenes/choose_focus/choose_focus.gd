@@ -17,7 +17,8 @@ extends Control
 ## tapping one shows how far along you are) and pick its three colours.
 ## While adopting the bottom buttons go away, the × cancels and the paw
 ## turns into a tick that adopts it.
-## params: {"from": where the opening circle grew from}
+## params: {"from": where the opening circle grew from, "back_to": the
+## screen to go back to instead of home (the timetable's Start walk)}
 
 ## The project list: each row's height, the gap between rows, how many rows
 ## show before it scrolls, and the rows' corner rounding.
@@ -146,9 +147,14 @@ func _ready() -> void:
 	Audio.ambience(_scenery.ambience())
 
 
-## Back to the focus screen, from either mode.
+## Back to the focus screen, from either mode; or, opened from another
+## screen (params "back_to", like the timetable's Start walk), back there,
+## shrinking into where it grew from.
 func go_back() -> void:
-	App.go("home")
+	if params.has("back_to"):
+		App.go("back", params)
+	else:
+		App.go("home")
 
 
 ## The × cancels adopting, or goes back home.

@@ -32,6 +32,7 @@ These are optional. Without them the app uses the one-colour icon.
 | `back` | Back buttons in flows (finishing a walk). |
 | `bin` | Delete: projects, accounts, swipe-left on a project. |
 | `check` | Ticks: done buttons, complete swipe, chosen swatches, the current pet. |
+| `calendar` | The Timetable tile on the map, and picking a date. |
 | `clipboard` | The Projects tile on the map. |
 | `clock` | Time focused: walks, projects, accounts, hours achievements. |
 | `close` | Every X (close) button. |
@@ -60,6 +61,9 @@ These are optional. Without them the app uses the one-colour icon.
 | `trophy` | Achievements and the leaderboard. |
 | `trophy_flame` | Your best streak on the Stats screen (a cup holding a flame). |
 | `undo` | Undo on a toast, after the word. |
+| `flag` | Deadlines: on a project's badge and on the timetable. |
+| `rotate` | Turn the timetable on its side (phones). |
+| `repeat` | An activity that repeats. |
 | `forward` | The arrow to the next period on the Stats chart. |
 | `user_add` | Add a friend, on the leaderboard. |
 | `search` | The friend search box. |
