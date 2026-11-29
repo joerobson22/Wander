@@ -43,8 +43,8 @@ func _run() -> void:
 		await _wait(40)
 		await _shot("%s_edit_activity" % tag)
 		var menus: Array = _all(_class("res://ui/modal.gd").top(), func(n): return _is(n, "dropdown.gd"))
-		check(menus.size() == 2, "project and category are menus (%d)" % menus.size())
-		if menus.size() == 2:
+		check(menus.size() == 6, "project, category, target hours and minutes, how often and ends are menus (%d)" % menus.size())
+		if menus.size() >= 2:
 			menus[0]._open()
 			await _wait(30)
 			await _shot("%s_project_menu" % tag)
@@ -77,11 +77,11 @@ func _run() -> void:
 			await _wait(40)
 			await _shot("phone_sideways_popup")
 			var side_menus: Array = _all(_class("res://ui/modal.gd").top(), func(n): return _is(n, "dropdown.gd"))
-			if side_menus.size() == 2:
-				side_menus[1]._open()
+			if side_menus.size() >= 2:
+				side_menus[2]._open()
 				await _wait(30)
 				await _shot("phone_sideways_menu")
-				side_menus[1]._close()
+				side_menus[2]._close()
 				await _wait(20)
 			_close_modal()
 			await _wait(20)

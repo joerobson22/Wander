@@ -168,7 +168,13 @@ func _open() -> void:
 	var card := UI.card(UI.SURFACE, 6, 18)
 	_menu.add_child(card)
 	var list := UI.vbox(2)
-	card.add_child(list)
+	# A long list (a target's hours) scrolls inside a menu that fits on screen.
+	var roll := ScrollContainer.new()
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.add_child(list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(roll)
+	var picked: Control = null
 	# Opened from the keyboard, the keyboard moves into the menu.
 	var keys := has_focus(true)
 	var dotted := _options.any(func(o): return o.size() > 2 and o[2] is Color)
@@ -200,8 +206,15 @@ func _open() -> void:
 				arrow.pivot_offset = arrow.size * 0.5)
 		b.pressed.connect(_choose.bind(o[0], arrow))
 		list.add_child(b)
+		if on:
+			picked = b
 		if on and keys:
 			b.grab_focus.call_deferred()
+	var pad := card.get_theme_stylebox("panel").get_minimum_size()
+	var tall := list.get_combined_minimum_size().y
+	roll.custom_minimum_size = Vector2(list.get_combined_minimum_size().x, minf(tall, _menu.size.y - 16.0 - pad.y))
+	if tall > roll.custom_minimum_size.y and picked:
+		roll.ensure_control_visible.call_deferred(picked)
 	card.size = card.get_combined_minimum_size()
 	# The pill's place in the host's own frame (which may be turned).
 	var xf := host.get_global_transform().affine_inverse() * get_global_transform()

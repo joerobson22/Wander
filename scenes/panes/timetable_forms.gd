@@ -3,12 +3,15 @@ extends RefCounted
 ## The timetable's popups: adding or editing an activity, and adding or
 ## editing a category. Fields that only matter once another is set drop
 ## down from it (Fold), as in iOS Settings: a project's target appears once
-## a project is picked, the days of the week once the repeat is "Custom",
-## and when it ends once it repeats at all.
+## a project is picked (its hours and minutes once it's switched on), how
+## often once Repeat is switched on, the days of the week for "Custom", and
+## the end date once it ends "On a date".
 
-## Targets offered, in minutes.
-const TARGETS := [30, 60, 120, 180]
-const TARGET_STEP := 15
+## A target's hours go up to this; its minutes go in steps of this.
+const MAX_TARGET_HOURS := 12
+const MINUTE_STEP := 5
+## How often a repeat starts out, when it's switched on.
+const DEFAULT_REPEAT := "weekly"
 const DROP := 0.28
 ## The gap between a form's fields.
 const GAP := 16
@@ -63,8 +66,8 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 	show_day.call()
 	_put(form, _row(Text.t("timetable.day"), day_button))
 
-	# The project (with its target dropping down under it), then the
-	# category: both menus, each option with its colour.
+	# The project, then the category: both menus, each option with its
+	# colour.
 	var projects := [["", Text.t("timetable.no_project")]]
 	for p in App.state.active_projects():
 		projects.append([p.id, p.name, UI.series_colour(p.id)])
@@ -73,44 +76,48 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 		projects.append([old_project.id, old_project.name, UI.series_colour(old_project.id)])
 	var project_menu := Dropdown.new(projects, draft.project_id, false, "", false).as_field()
 	_put(form, _row(Text.t("timetable.project"), project_menu))
-	var target_box := UI.vbox(0)
-	var target_options := [["0", Text.t("timetable.no_target")]]
-	for mins in TARGETS:
-		target_options.append([str(mins), Stats.format_short(mins * 60)])
-	target_options.append(["custom", Text.t("timetable.custom")])
-	var custom_target: bool = draft.target_minutes > 0 and not draft.target_minutes in TARGETS
-	var target_pills := ChoicePills.new(target_options, "custom" if custom_target else str(draft.target_minutes))
-	_put(target_box, _labelled(Text.t("timetable.target"), target_pills))
-	var custom_box := UI.hbox(10)
-	var custom_label := UI.label("", 18, UI.INK, true, 600)
-	custom_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var show_custom := func():
-		custom_label.text = Stats.format_duration(draft.target_minutes * 60)
-	custom_box.add_child(custom_label)
-	custom_box.add_child(UI.round_button("sort_down", Text.t("timetable.less_time"), func():
-		draft.target_minutes = maxi(TARGET_STEP, draft.target_minutes - TARGET_STEP)
-		show_custom.call(), UI.SURFACE_SOFT, UI.INK, 40))
-	custom_box.add_child(UI.round_button("sort_up", Text.t("timetable.more_time"), func():
-		draft.target_minutes = mini(12 * 60, draft.target_minutes + TARGET_STEP)
-		show_custom.call(), UI.SURFACE_SOFT, UI.INK, 40))
-	var custom_fold := Fold.new(_padded(custom_box, 10), 1.0 if custom_target else 0.0)
-	target_box.add_child(custom_fold)
-	var target_fold := Fold.new(_padded(target_box, GAP), 1.0 if draft.project_id != "" else 0.0)
-	form.add_child(target_fold)
-	target_pills.chosen.connect(func(id: String):
-		if id == "custom":
-			if draft.target_minutes <= 0:
-				draft.target_minutes = 90
-			show_custom.call()
-			custom_fold.slide_to(1.0, DROP)
-		else:
-			draft.target_minutes = int(id)
-			custom_fold.slide_to(0.0, DROP))
-	show_custom.call()
 	var cat_options := t.categories.map(func(c): return [c.id, c.name, c.colour])
 	var cat_menu := Dropdown.new(cat_options, draft.category_id, false, "", false).as_field()
 	cat_menu.chosen.connect(func(id: String, _r): draft.category_id = id)
 	_put(form, _row(Text.t("timetable.category"), cat_menu))
+
+	# A project's target (only with a project): switched on, its hours and
+	# minutes drop down under it.
+	var target_box := UI.vbox(0)
+	var target_switch := Switch.new(draft.target_minutes > 0)
+	target_switch.accessibility_name = Text.t("timetable.target")
+	_put(target_box, _row(Text.t("timetable.target"), target_switch))
+	var hour_options := []
+	for h in MAX_TARGET_HOURS + 1:
+		hour_options.append([str(h), Text.t("timetable.hours", {"n": h})])
+	var minute_options := []
+	for mins in range(0, 60, MINUTE_STEP):
+		minute_options.append([str(mins), Text.t("timetable.minutes", {"n": mins})])
+	@warning_ignore("integer_division")
+	var hours_menu := Dropdown.new(hour_options, str(draft.target_minutes / 60), false, "", false).as_field()
+	hours_menu.accessibility_name = Text.t("timetable.target_hours")
+	var minutes_menu := Dropdown.new(minute_options, str(snappedi(draft.target_minutes % 60, MINUTE_STEP) % 60), false, "", false).as_field()
+	minutes_menu.accessibility_name = Text.t("timetable.target_minutes")
+	var time_row := UI.hbox(10)
+	for menu in [hours_menu, minutes_menu]:
+		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		time_row.add_child(menu)
+	var read_target := func():
+		draft.target_minutes = int(hours_menu.current) * 60 + int(minutes_menu.current)
+	hours_menu.chosen.connect(func(_id, _r): read_target.call())
+	minutes_menu.chosen.connect(func(_id, _r): read_target.call())
+	var time_fold := Fold.new(_padded(time_row, 10), 1.0 if draft.target_minutes > 0 else 0.0)
+	target_box.add_child(time_fold)
+	target_switch.toggled.connect(func(on: bool):
+		if on:
+			if hours_menu.current == "0" and minutes_menu.current == "0":
+				hours_menu.select("1")
+			read_target.call()
+		else:
+			draft.target_minutes = 0
+		time_fold.slide_to(1.0 if on else 0.0, DROP))
+	var target_fold := Fold.new(_padded(target_box, GAP), 1.0 if draft.project_id != "" else 0.0)
+	form.add_child(target_fold)
 	project_menu.chosen.connect(func(id: String, _r):
 		draft.project_id = id
 		target_fold.slide_to(1.0 if id != "" else 0.0, DROP)
@@ -120,12 +127,18 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 			draft.category_id = home.id
 			cat_menu.select(home.id))
 
-	# How it repeats, and the parts that hang off that.
-	var repeats := []
+	# Repeat: switched on, how often drops down, with the days of the week
+	# for "Custom" and when it ends.
+	var repeat_switch := Switch.new(draft.repeats())
+	repeat_switch.accessibility_name = Text.t("timetable.repeats")
+	_put(form, _row(Text.t("timetable.repeats"), repeat_switch))
+	var repeat_box := UI.vbox(0)
+	var how_options := []
 	for r in ActivityData.REPEATS:
-		repeats.append([r, Text.t("timetable.repeat." + r)])
-	var repeat_pills := ChoicePills.new(repeats, draft.repeat)
-	_put(form, _labelled(Text.t("timetable.repeats"), repeat_pills))
+		if r != "never":
+			how_options.append([r, Text.t("timetable.repeat." + r)])
+	var how_menu := Dropdown.new(how_options, draft.repeat if draft.repeats() else DEFAULT_REPEAT, false, "", false).as_field()
+	_put(repeat_box, _row(Text.t("timetable.how_often"), how_menu), 10)
 	var week_options := []
 	var short: Array = Text.list("dates.days_short")
 	for i in 7:
@@ -136,12 +149,11 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 	week_pills.chosen.connect(func(_id):
 		draft.weekdays.assign(week_pills.picked.map(func(x): return int(x)))
 		draft.weekdays.sort())
-	var week_fold := Fold.new(_padded(_labelled(Text.t("timetable.on_days"), week_pills), GAP), 1.0 if draft.repeat == "custom" else 0.0)
-	form.add_child(week_fold)
-	var end_box := UI.vbox(0)
-	var end_pills := ChoicePills.new([["never", Text.t("timetable.ends_never")], ["on", Text.t("timetable.ends_on")]],
-		"on" if draft.until_day > 0 else "never")
-	_put(end_box, _labelled(Text.t("timetable.ends"), end_pills))
+	var week_fold := Fold.new(_padded(week_pills, 10), 1.0 if draft.repeat == "custom" else 0.0)
+	repeat_box.add_child(week_fold)
+	var end_menu := Dropdown.new([["never", Text.t("timetable.ends_never")], ["on", Text.t("timetable.ends_on")]],
+		"on" if draft.until_day > 0 else "never", false, "", false).as_field()
+	_put(repeat_box, _row(Text.t("timetable.ends"), end_menu), 10)
 	var end_button := _field_button("calendar", "", func(): pass)
 	var show_end := func():
 		end_button.text = _day_text(maxi(draft.until_day, draft.day))
@@ -151,9 +163,9 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 			draft.until_day = int(got)
 			show_end.call())
 	show_end.call()
-	var end_fold := Fold.new(_padded(end_button, 10), 1.0 if draft.until_day > 0 else 0.0)
-	end_box.add_child(end_fold)
-	end_pills.chosen.connect(func(id: String):
+	var end_fold := Fold.new(_padded(_row(Text.t("timetable.until"), end_button), 10), 1.0 if draft.until_day > 0 else 0.0)
+	repeat_box.add_child(end_fold)
+	end_menu.chosen.connect(func(id: String, _r):
 		if id == "on":
 			if draft.until_day <= 0:
 				draft.until_day = draft.day + 27
@@ -162,12 +174,14 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 		else:
 			draft.until_day = 0
 			end_fold.slide_to(0.0, DROP))
-	var ends_fold := Fold.new(_padded(end_box, GAP), 1.0 if draft.repeats() else 0.0)
-	form.add_child(ends_fold)
-	repeat_pills.chosen.connect(func(id: String):
+	var repeat_fold := Fold.new(repeat_box, 1.0 if draft.repeats() else 0.0)
+	form.add_child(repeat_fold)
+	how_menu.chosen.connect(func(id: String, _r):
 		draft.repeat = id
-		week_fold.slide_to(1.0 if id == "custom" else 0.0, DROP)
-		ends_fold.slide_to(1.0 if id != "never" else 0.0, DROP))
+		week_fold.slide_to(1.0 if id == "custom" else 0.0, DROP))
+	repeat_switch.toggled.connect(func(on: bool):
+		draft.repeat = how_menu.current if on else "never"
+		repeat_fold.slide_to(1.0 if on else 0.0, DROP))
 
 	# Along the bottom: delete (editing), cancel and save.
 	var buttons := UI.hbox(10)
@@ -191,6 +205,9 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 			return
 		if draft.project_id == "":
 			draft.target_minutes = 0
+		elif target_switch.button_pressed and draft.target_minutes <= 0:
+			Motion.shake(time_row, 8.0)
+			return
 		if not draft.repeats():
 			draft.until_day = 0
 		if draft.repeat != "custom":
