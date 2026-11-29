@@ -182,7 +182,7 @@ func _run() -> void:
 
 	# Computers get big faint arrows at the edges, once you've arrived: one
 	# on every side of the focus screen, and only the one back home on the
-	# others. Under the pointer an arrow slides out and darkens.
+	# others. They're app buttons: shaded under the pointer, sunk when pressed.
 	var arrows: Dictionary = main._arrows
 	var showing := func(): return arrows.keys().filter(func(d): return arrows[d].visible and arrows[d].modulate.a > 0.99)
 	await _wait(15)
@@ -190,10 +190,12 @@ func _run() -> void:
 	var right: Control = arrows[Vector2i.RIGHT]
 	check(right.get_global_rect().end.x == main.size.x and is_equal_approx(right.get_global_rect().get_center().y, main.size.y * 0.5),
 		"the right one sits at the middle of the right edge")
-	var tip_before: Vector2 = right._line.points[1]
+	check(right._button is Button and right._button.get_theme_stylebox("normal").shadow_offset.y > 0.0,
+		"the arrow is a chunky app button, on the same edge as the rest")
 	await _point(right.get_global_rect().get_center())
-	await _wait(20)
-	check(right._hover > 0.99 and right._line.points[1].x > tip_before.x, "under the pointer it slides the way it points")
+	await _wait(5)
+	check(right._button.is_hovered() and right._button.get_theme_stylebox("hover").bg_color != right._button.get_theme_stylebox("normal").bg_color,
+		"under the pointer it shades, like every other button")
 	await _shot("arrows_hover")
 	await _drag(right.get_global_rect().get_center(), right.get_global_rect().get_center(), 1)
 	await _wait(5)

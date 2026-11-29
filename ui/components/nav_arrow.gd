@@ -2,11 +2,11 @@ class_name NavArrow
 extends Control
 ## A small chunky pill at the edge of the screen with a thick chevron in it,
 ## pointing to the screen that way (computers only: phones swipe). Narrow
-## across the edge and a little longer along it, in the paper colour with
-## the same hard edge under it as the app's buttons. Under the pointer it
-## shades a touch and the chevron nudges the way it points; a click goes
-## there. The app shell puts one on each side that leads somewhere, and
-## shows them once you've arrived on a screen.
+## across the edge and a little longer along it. It is a real app button
+## (UI.style_button in the paper colour): it shades under the pointer and
+## sinks onto its edge when pressed, chevron and all, like every other
+## button. A click goes there. The app shell puts one on each side that
+## leads somewhere, and shows them once you've arrived on a screen.
 
 signal pressed(dir: Vector2i)
 
@@ -23,35 +23,35 @@ const HIT := Vector2(64.0, 48.0)
 const EDGE := 10.0
 ## Room a screen keeps clear along an edge that has an arrow.
 const ROOM := EDGE + PILL.y + 10.0
-## How far the chevron nudges towards where it points under the pointer.
-const SLIDE := 2.5
 
 var dir := Vector2i.ZERO
-var _hover := 0.0
 ## Whether it is showing, or on its way to.
 var _shown := false
+## The button: the whole tappable area, drawing just the pill inside it.
+var _button := Button.new()
 ## One line with round ends and a round bend, so it stays evenly see-through.
 var _line := Line2D.new()
 
 
 func _init(direction: Vector2i) -> void:
 	dir = direction
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	mouse_default_cursor_shape = Cursor.HOVER
-	focus_mode = Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate.a = 0.0
 	visible = false
 	size = HIT if dir.y != 0 else Vector2(HIT.y, HIT.x)
-	accessibility_name = Text.t({Vector2i.LEFT: "nav.left", Vector2i.RIGHT: "nav.right", Vector2i.UP: "nav.up", Vector2i.DOWN: "nav.down"}.get(dir, "nav.left"))
-	mouse_entered.connect(_set_hover_target.bind(1.0))
-	mouse_exited.connect(_set_hover_target.bind(0.0))
+	_button.size = size
+	_button.focus_mode = Control.FOCUS_NONE
+	_button.mouse_default_cursor_shape = Cursor.HOVER
+	_button.accessibility_name = Text.t({Vector2i.LEFT: "nav.left", Vector2i.RIGHT: "nav.right", Vector2i.UP: "nav.up", Vector2i.DOWN: "nav.down"}.get(dir, "nav.left"))
+	_button.pressed.connect(func(): pressed.emit(dir))
+	add_child(_button)
 	_line.width = STROKE
 	_line.joint_mode = Line2D.LINE_JOINT_ROUND
 	_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	_line.end_cap_mode = Line2D.LINE_CAP_ROUND
 	_line.antialiased = true
 	add_child(_line)
-	_set_hover(0.0)
+	refresh()
 
 
 ## Pins it to its edge of a screen of `area`, `insets` in from the notch etc.
@@ -72,52 +72,47 @@ func appear(on: bool) -> void:
 	if on == _shown:
 		return
 	_shown = on
-	if on:
-		visible = true
-	else:
-		_set_hover_target(0.0, true)
+	visible = visible or on
+	_button.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
 
 ## Fades a step towards showing or not each frame (quicker going), so a
-## change of mind halfway carries on from where it is.
+## change of mind halfway carries on from where it is. The chevron sinks
+## with the button while it's held down.
 func _process(delta: float) -> void:
 	var step := delta / maxf(Motion.time(Motion.FAST), 0.001)
 	modulate.a = move_toward(modulate.a, 1.0 if _shown else 0.0, step * (1.0 if _shown else 1.6))
 	if not _shown and modulate.a <= 0.0:
 		visible = false
+	_line.position.y = UI.DEPTH if down() else 0.0
 
 
-func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		accept_event()
-		if not e.pressed and get_rect().has_point(e.position + position):
-			pressed.emit(dir)
+## Whether it's held down (sunk onto its edge).
+func down() -> bool:
+	var mode := _button.get_draw_mode()
+	return mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
 
 
-## Redraws the chevron: slid out by the hover, in the current colours.
+## Restyles it in the current colours: the app's paper button, drawn as the
+## pill inside the tappable area, with the chevron in its middle.
 func refresh() -> void:
-	_set_hover(_hover)
-
-
-func _set_hover_target(to: float, instant: bool = false) -> void:
-	if instant:
-		Motion.tween(self, "hover").kill()
-		_set_hover(to)
-	else:
-		Motion.method(self, "hover", _set_hover, _hover, to, Motion.FAST)
-
-
-func _set_hover(v: float) -> void:
-	_hover = v
+	var styles := UI.button_styles(UI.SURFACE, int(minf(PILL.x, PILL.y) * 0.5))
+	var pill := _pill_rect()
+	for state in styles:
+		var sb := styles[state] as StyleBoxFlat
+		# Pull each edge in from the tappable area to the pill (keeping the
+		# press's DEPTH shift on top and bottom).
+		sb.expand_margin_left = -pill.position.x
+		sb.expand_margin_right = -(size.x - pill.end.x)
+		sb.expand_margin_top += -pill.position.y
+		sb.expand_margin_bottom += -(size.y - pill.end.y)
+		_button.add_theme_stylebox_override(state, sb)
 	var d := Vector2(dir)
 	var across := Vector2(-d.y, d.x)
-	var pill := _pill_rect()
-	# The chevron's middle sits in the pill's middle, nudged outwards on hover.
-	var tip := pill.get_center() + d * (DEEP * 0.5 + SLIDE * _hover)
+	var tip := pill.get_center() + d * DEEP * 0.5
 	var back := tip - d * DEEP
 	_line.points = PackedVector2Array([back + across * LONG * 0.5, tip, back - across * LONG * 0.5])
-	_line.default_color = UI.INK_SOFT.lerp(UI.INK, _hover)
-	queue_redraw()
+	_line.default_color = UI.INK
 
 
 ## The pill, inside the tappable area: against the screen's edge side.
@@ -135,11 +130,3 @@ func _pill_rect() -> Rect2:
 		Vector2i.DOWN:
 			pos.y = size.y - pill_size.y - EDGE - UI.DEPTH
 	return Rect2(pos, pill_size)
-
-
-func _draw() -> void:
-	var r := _pill_rect()
-	var fill := UI.SURFACE.lerp(UI.SURFACE_SOFT, _hover)
-	var sb := UI.box(Color(fill, 0.94), Color.TRANSPARENT, int(minf(r.size.x, r.size.y) * 0.5))
-	UI.lift(sb, UI.SURFACE)
-	draw_style_box(sb, r)
