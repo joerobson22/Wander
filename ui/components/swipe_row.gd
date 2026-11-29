@@ -160,12 +160,8 @@ func celebrate(colour: Color = UI.SUCCESS, confetti: bool = true) -> void:
 	var t := Motion.tween(_flash, "flash")
 	t.tween_property(_flash, "strength", 0.55, Motion.time(0.12))
 	if confetti and not Motion.reduced():
-		var burst := _Confetti.new()
-		burst.top_level = true
-		add_child(burst)
 		# From the middle of the panel, where it's springing back to.
-		burst.global_position = global_position + Vector2(size.x * 0.5, minf(size.y * 0.35, 120.0))
-		burst.start(size.x)
+		Confetti.burst(self, global_position + Vector2(size.x * 0.5, minf(size.y * 0.35, 120.0)), size.x)
 	await get_tree().create_timer(maxf(Motion.time(0.55 if confetti else 0.25), 0.05)).timeout
 	var fade := Motion.tween(content, "fade")
 	fade.set_parallel(true)
@@ -228,46 +224,3 @@ class _Flash extends Control:
 		if strength <= 0.0:
 			return
 		draw_style_box(UI.box(Color(colour, strength), Color.TRANSPARENT, radius), Rect2(Vector2.ZERO, size))
-
-
-## A burst of paper bits that fly up and flutter down.
-class _Confetti extends Control:
-	## Over before the row's gap has closed, so a list rebuilt then cuts
-	## none of it short.
-	const LIFE := 1.0
-	var _bits: Array = []
-	var _age := 0.0
-
-	func start(width: float) -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var colours: Array = UI.SERIES + Podium.MEDALS
-		for i in 44:
-			var angle := randf_range(-PI * 0.9, -PI * 0.1)
-			var speed := randf_range(260.0, 560.0)
-			_bits.append({
-				"at": Vector2(randf_range(-width * 0.3, width * 0.3), 0.0),
-				"v": Vector2(cos(angle), sin(angle)) * speed,
-				"spin": randf_range(-9.0, 9.0),
-				"turn": randf() * TAU,
-				"size": Vector2(randf_range(5.0, 9.0), randf_range(3.0, 5.0)),
-				"colour": colours[i % colours.size()],
-			})
-
-	func _process(dt: float) -> void:
-		_age += dt
-		if _age > LIFE:
-			queue_free()
-			return
-		for b in _bits:
-			b["v"] = b["v"] * (1.0 - 1.6 * dt) + Vector2(0, 900.0) * dt
-			b["at"] += b["v"] * dt
-			b["turn"] += b["spin"] * dt
-		queue_redraw()
-
-	func _draw() -> void:
-		var fade := clampf((LIFE - _age) / 0.35, 0.0, 1.0)
-		for b in _bits:
-			draw_set_transform(b["at"], b["turn"], Vector2(1.0, absf(cos(b["turn"] * 1.7)) + 0.2))
-			var s: Vector2 = b["size"]
-			draw_rect(Rect2(-s * 0.5, s), Color(b["colour"], fade))
-		draw_set_transform(Vector2.ZERO)

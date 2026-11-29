@@ -19,9 +19,10 @@ const PANES := {
 	"projects": [Vector2i(0, 1), "res://scenes/panes/projects.gd"],
 	"profile": [Vector2i(0, -1), "res://scenes/panes/profile.gd"],
 	"stats": [Vector2i(1, 0), "res://scenes/panes/stats.gd"],
+	"timetable": [Vector2i(1, 1), "res://scenes/panes/timetable.gd"],
 }
 ## Screens that stay shut until you've a pet or a project.
-const GATED := ["gifts", "projects"]
+const GATED := ["gifts", "projects", "timetable"]
 const FLOWS := {
 	"choose_focus": "res://scenes/choose_focus/choose_focus.gd",
 	"walk": "res://scenes/walk/walk.gd",
@@ -312,13 +313,41 @@ func _layout() -> void:
 		_arrows[dir].dock(size, insets)
 
 
-## The ways on from `cell`: every way from the middle, and back to the
-## middle from a screen at the side.
+## The ways on from `cell`: to every screen beside it. The timetable sits
+## in the corner between projects and stats, so it joins both.
 func _ways_from(cell: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		if PANES.values().any(func(p): return p[0] == cell + dir) and (cell == Vector2i.ZERO or cell + dir == Vector2i.ZERO):
+		if PANES.values().any(func(p): return p[0] == cell + dir):
 			out.append(dir)
+	return out
+
+
+## The screens passed through on the way from `from` to `to`, one step at a
+## time (the shortest way, by screens next to each other that are open),
+## ending with `to`; [] if there's no way.
+func _route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var came := {from: from}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_front()
+		if at == to:
+			break
+		# Towards the middle first, so the way between two sides goes home.
+		var ways := _ways_from(at)
+		ways.sort_custom(func(a, b): return (at + a).length_squared() < (at + b).length_squared())
+		for dir in ways:
+			var next: Vector2i = at + dir
+			if not came.has(next) and (_can_go(next) or next == Vector2i.ZERO):
+				came[next] = at
+				queue.append(next)
+	var out: Array[Vector2i] = []
+	if not came.has(to):
+		return out
+	var step := to
+	while step != from:
+		out.push_front(step)
+		step = came[step]
 	return out
 
 
@@ -593,20 +622,24 @@ func _open(screen: String, params: Dictionary) -> void:
 		_go_cell(PANES[screen][0])
 	elif screen == "home":
 		_close_flows()
+	elif screen == "back":
+		_close_flows_back(params)
 	elif FLOWS.has(screen):
 		_open_flow(screen, params, bool(params.get("instant", false)))
 	else:
 		push_error("Unknown screen %s" % screen)
 
 
-## Slides to a pane. Panes off to the side only connect to the middle, so
-## going from one side to another passes through the focus screen.
+## Slides to a pane, through the screens between (going from one side to
+## another passes through the focus screen; the timetable is reached from
+## projects or stats).
 func _go_cell(cell: Vector2i) -> void:
 	if not _can_go(cell) or _moving or cell == _at:
 		return
-	if _at != Vector2i.ZERO and cell != Vector2i.ZERO:
-		await _slide_to(Vector2i.ZERO, Motion.NORMAL * 0.75)
-	await _slide_to(cell)
+	var route := _route(_at, cell)
+	for i in route.size():
+		var last := i == route.size() - 1
+		await _slide_to(route[i], Motion.NORMAL + 0.06 if last else Motion.NORMAL * 0.75)
 
 
 func _slide_to(cell: Vector2i, seconds: float = Motion.NORMAL + 0.06) -> void:
@@ -730,6 +763,32 @@ func _close_flows() -> void:
 		top.close(Motion.SLOW, orb["radius"] * 0.85)
 		focus.orb_return(Motion.SLOW)
 	Motion.fade(_minimap, 1.0)
+
+
+## Back from a flow to the screen it was opened from (params "back_to",
+## where you still are underneath), the circle shrinking back into where
+## it grew from ("from"), then "on_back" is called (the timetable opens
+## the activity's popup again).
+func _close_flows_back(params: Dictionary) -> void:
+	_drop_prepared()
+	if _flows.is_empty():
+		return
+	var top: CircleReveal = _flows.back()
+	for f in _flows:
+		if f != top:
+			f.queue_free()
+	_flows.clear()
+	Audio.ambience("")
+	_world.visible = true
+	_panes[_at].visible = true
+	_panes[_at].show_pane()
+	_hide_others()
+	top.origin = params.get("from", size * 0.5)
+	top.close(Motion.SLOW)
+	Motion.fade(_minimap, 1.0)
+	var on_back: Callable = params.get("on_back", Callable())
+	if on_back.is_valid():
+		on_back.call_deferred()
 
 
 ## Asks once, a moment after the focus screen shows, whether the places may
@@ -1012,25 +1071,30 @@ func _end_swipe() -> void:
 ## With `only_sideways`, only lists that can't scroll down count.
 func _scroll_blocks(pos: Vector2, horizontal: bool, along: float, only_sideways: bool = false) -> bool:
 	var stack: Array[Node] = [_panes[_at]]
+	var d := Vector2(along, 0.0) if horizontal else Vector2(0.0, along)
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		stack.append_array(n.get_children())
 		var sc := n as ScrollContainer
-		if sc == null or not sc.is_visible_in_tree() or not sc.get_global_rect().has_point(pos):
+		if sc == null or not sc.is_visible_in_tree():
+			continue
+		# In the list's own directions (the timetable can be turned).
+		var hit := Gestures.local_drag(sc, pos, d)
+		if hit.is_empty():
 			continue
 		if only_sideways and sc.get_v_scroll_bar().visible:
 			continue
-		var bar: ScrollBar = sc.get_v_scroll_bar()
-		if horizontal:
-			bar = sc.get_h_scroll_bar()
-		var mode := sc.horizontal_scroll_mode if horizontal else sc.vertical_scroll_mode
+		var axis: int = hit["axis"]
+		var way: float = hit["along"]
+		var bar: ScrollBar = [sc.get_h_scroll_bar(), sc.get_v_scroll_bar()][axis]
+		var mode := sc.horizontal_scroll_mode if axis == 0 else sc.vertical_scroll_mode
 		if mode == ScrollContainer.SCROLL_MODE_DISABLED:
 			continue
 		var value := bar.value
 		var most := bar.max_value - bar.page
 		# A few pixels' slack, so a page that only just overflows doesn't
 		# have to be scrolled to its very end before you can swipe off it.
-		if (along < 0.0 and value < most - 8.0) or (along > 0.0 and value > 8.0):
+		if (way < 0.0 and value < most - 8.0) or (way > 0.0 and value > 8.0):
 			return true
 	return false
 

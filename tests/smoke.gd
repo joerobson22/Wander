@@ -201,7 +201,9 @@ func _run() -> void:
 	await _wait(5)
 	check(showing.call().is_empty(), "they hide while the screens slide")
 	await _wait(40)
-	check(main._at == Vector2i(1, 0) and showing.call() == [Vector2i.LEFT], "the right arrow opens stats, with just the arrow back")
+	# (And one down to the timetable, once there's a project.)
+	var stats_ways: Array = [Vector2i.LEFT, Vector2i.DOWN] if main._can_go(Vector2i(1, 1)) else [Vector2i.LEFT]
+	check(main._at == Vector2i(1, 0) and showing.call().size() == stats_ways.size() and stats_ways.all(func(d): return d in showing.call()), "the right arrow opens stats, with the arrow back (%s)" % [showing.call()])
 	var back: Control = arrows[Vector2i.LEFT]
 	await _drag(back.get_global_rect().get_center(), back.get_global_rect().get_center(), 1)
 	await _wait(40)
@@ -513,7 +515,8 @@ func _run() -> void:
 	var top_pets: Array = _class("res://core/stats.gd").ranked(app.state.project(ongoing_panels[0].project_id).pets)
 	var first_name: Label = _find(podiums[0], func(n): return n is Label and n.text == app.state.pet(top_pets[0][0]).name)
 	check(first_name != null, "the pet that walked most is first")
-	check(_find(ongoing_panels[0], func(n): return n is Button and not _is(n, "dropdown.gd")) == null, "an ongoing project has no grade button")
+	check(_find(ongoing_panels[0], func(n): return n is Button and not _is(n, "dropdown.gd") and not _is(n, "deadline_button.gd")) == null, "an ongoing project has no grade button")
+	check(_find(ongoing_panels[0], func(n): return _is(n, "deadline_button.gd")) != null, "but a deadline in its corner")
 	for panel in ongoing_panels:
 		for pod in _all(panel, func(n): return _is(n, "podium.gd")):
 			for l in _all(pod, func(n): return n is Label):
@@ -1607,6 +1610,14 @@ func _run() -> void:
 	check(not _class("res://ui/ui.gd").dark, "and light by day")
 	await _set_hour(-1.0)
 	app.set_setting("debug_theme", "light")
+	await _wait(60)
+	# The timetable, in the corner: down from stats, and back up.
+	app.go("stats")
+	await _wait(40)
+	app.go("timetable")
+	await _wait(50)
+	check(main._at == Vector2i(1, 1) and main._panes[Vector2i(1, 1)].shown, "the timetable opens down from stats")
+	app.go("focus")
 	await _wait(60)
 	# No tooltips anywhere: every pane has been built by now.
 	var tipped: Control = _find(main, func(n): return n is Control and n.tooltip_text != "")

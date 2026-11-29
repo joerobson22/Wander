@@ -7,6 +7,9 @@ extends Button
 ## order applies (nothing in the menu can be tapped while the arrow turns).
 ## `sortable` off (e.g. a plain picker) drops the arrows and the reversing:
 ## picking the one already chosen just reports it again.
+## An option can carry a colour ([id, label, colour]): a dot of it shows
+## before its name, in the menu and on the pill when it's the one chosen
+## (the timetable's category and project pickers).
 
 signal chosen(option: String, reversed: bool)
 
@@ -20,7 +23,10 @@ var reversed := false
 var sortable := true
 ## The menu opens above the pill (for one at the bottom of the screen).
 var opens_up := false
-var _options: Array = []  # [[id, label], ...]
+var _options: Array = []  # [[id, label], ...] or [[id, label, colour], ...]
+var _dot: TextureRect
+var _pad_left := 14
+var _field := false
 var _menu: Control
 var _flipping := false
 
@@ -59,11 +65,22 @@ func on_scenery(height: int = 40) -> Dropdown:
 	return self
 
 
-func _style(fill: Color, ink: Color) -> void:
-	UI.style_button(self, fill, ink, 999)
+## For a form: a field like the others there (a soft box as tall as the
+## day button beside it, rather than a small pill).
+func as_field() -> Dropdown:
+	_field = true
+	_style(UI.SURFACE_SOFT, UI.INK, 16)
+	custom_minimum_size.y = 44
+	add_theme_font_size_override("font_size", 15)
+	_refresh()
+	return self
+
+
+func _style(fill: Color, ink: Color, radius: int = 999) -> void:
+	UI.style_button(self, fill, ink, radius)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var sb: StyleBoxFlat = get_theme_stylebox(state)
-		sb.content_margin_left = 14
+		sb.content_margin_left = _pad_left
 		sb.content_margin_right = 12
 		sb.content_margin_top = 4
 		sb.content_margin_bottom = 4
@@ -102,12 +119,44 @@ func _refresh() -> void:
 	text = Text.t("common.labelled", {"label": prefix, "value": _label(current)}) if prefix != "" else _label(current)
 	# A plain picker still shows its arrow down, so it reads as a menu.
 	icon = _arrow(reversed and sortable)
+	# The chosen option's colour, as a dot before its name.
+	var colour = _colour(current)
+	var pad := 30 if colour is Color else 14
+	if colour is Color:
+		if _dot == null:
+			_dot = TextureRect.new()
+			_dot.texture = Icons.texture("dot", 12, Color.WHITE)
+			_dot.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_dot.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+			add_child(_dot)
+		_dot.modulate = colour
+		_dot.visible = true
+		_dot.offset_left = 13
+		_dot.offset_right = 25
+	elif _dot:
+		_dot.visible = false
+	if pad != _pad_left:
+		_pad_left = pad
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			var sb := get_theme_stylebox(state) as StyleBoxFlat
+			if sb:
+				sb.content_margin_left = pad
+
+
+## The colour option `id` carries, or null.
+func _colour(id: String) -> Variant:
+	for o in _options:
+		if o[0] == id and o.size() > 2 and o[2] is Color:
+			return o[2]
+	return null
 
 
 func _open() -> void:
 	if is_instance_valid(_menu):
 		return
-	var host: Control = Modal.layer if Modal.layer and is_instance_valid(Modal.layer) else get_tree().root.get_child(0)
+	# In the popup it's in, if any, so it turns with a turned popup.
+	var host: Control = Modal.top() if Modal.is_open() else (Modal.layer if Modal.layer and is_instance_valid(Modal.layer) else get_tree().root.get_child(0))
 	# A clear sheet behind the menu: tapping anywhere else closes it.
 	_menu = Control.new()
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -119,15 +168,28 @@ func _open() -> void:
 	var card := UI.card(UI.SURFACE, 6, 18)
 	_menu.add_child(card)
 	var list := UI.vbox(2)
-	card.add_child(list)
+	# A long list (a target's hours) scrolls inside a menu that fits on screen.
+	var roll := ScrollContainer.new()
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.add_child(list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(roll)
+	var picked: Control = null
 	# Opened from the keyboard, the keyboard moves into the menu.
 	var keys := has_focus(true)
+	var dotted := _options.any(func(o): return o.size() > 2 and o[2] is Color)
 	for o in _options:
 		var on: bool = o[0] == current
 		var b := UI.flat_button(UI.button(o[1], Callable(), "quiet" if on else "ghost"))
 		b.custom_minimum_size = Vector2(150, 40)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 14)
+		if dotted:
+			# (A clear dot for one without a colour, so the names line up.)
+			var dot: Color = o[2] if o.size() > 2 and o[2] is Color else Color.TRANSPARENT
+			b.icon = Icons.texture("dot", 12, Color.WHITE)
+			for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+				b.add_theme_color_override(k, dot)
 		var arrow: TextureRect = null
 		if on and sortable:
 			# Its own picture rather than the button's icon, so it can turn.
@@ -144,10 +206,23 @@ func _open() -> void:
 				arrow.pivot_offset = arrow.size * 0.5)
 		b.pressed.connect(_choose.bind(o[0], arrow))
 		list.add_child(b)
+		if on:
+			picked = b
 		if on and keys:
 			b.grab_focus.call_deferred()
+	var pad := card.get_theme_stylebox("panel").get_minimum_size()
+	var tall := list.get_combined_minimum_size().y
+	roll.custom_minimum_size = Vector2(list.get_combined_minimum_size().x, minf(tall, _menu.size.y - 16.0 - pad.y))
+	if tall > roll.custom_minimum_size.y and picked:
+		roll.ensure_control_visible.call_deferred(picked)
 	card.size = card.get_combined_minimum_size()
-	var at := get_global_rect()
+	# The pill's place in the host's own frame (which may be turned).
+	var xf := host.get_global_transform().affine_inverse() * get_global_transform()
+	var at := Rect2(xf.origin, size * xf.get_scale())
+	if _field:
+		# A form's field: its menu at least as wide as the field.
+		card.custom_minimum_size.x = at.size.x
+		card.size = card.get_combined_minimum_size()
 	# Under the pill, or above it when asked or there's no room underneath.
 	var y := at.end.y + 6.0
 	if opens_up or y + card.size.y > _menu.size.y - 8.0:

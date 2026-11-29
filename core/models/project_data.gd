@@ -17,6 +17,10 @@ extends Resource
 @export var places: Dictionary = {}
 ## gift id -> how many of its walks brought that gift.
 @export var gifts: Dictionary = {}
+## Every deadline it has had (unix), oldest first. Only the last can still
+## be to come (Timetable.deadline()); earlier ones stay as history, shown
+## on the timetable's past days.
+@export var deadlines: Array[int] = []
 
 
 func is_complete() -> bool:
@@ -34,6 +38,7 @@ func to_dict() -> Dictionary:
 		"pets": pets,
 		"places": places,
 		"gifts": gifts,
+		"deadlines": deadlines,
 	}
 
 
@@ -45,6 +50,9 @@ static func from_dict(d: Dictionary) -> ProjectData:
 	p.completed_unix = int(d.get("completed_unix", 0))
 	p.grade = str(d.get("grade", ""))
 	p.last_walked_unix = int(d.get("last_walked_unix", 0))
+	for unix in d.get("deadlines", []):
+		p.deadlines.append(int(unix))
+	p.deadlines.sort()
 	for key in ["pets", "places", "gifts"]:
 		var got = d.get(key, {})
 		if got is Dictionary:

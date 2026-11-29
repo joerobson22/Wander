@@ -397,6 +397,204 @@ func set_grade(id: String, grade_ref: String) -> void:
 		_changed()
 
 
+# --- Deadlines -----------------------------------------------------------------
+
+## Sets an ongoing project's deadline (unix). The one still to come is
+## moved; once one has passed it stays as history and this adds the next.
+func set_deadline(id: String, unix: int) -> void:
+	var p := state.project(id)
+	if p == null or p.is_complete():
+		return
+	if Timetable.deadline(p, now()) > 0:
+		p.deadlines[-1] = unix
+	else:
+		p.deadlines.append(unix)
+	p.deadlines.sort()
+	_changed()
+
+
+## Takes away the deadline still to come (past ones stay as history).
+func remove_deadline(id: String) -> void:
+	var p := state.project(id)
+	if p and Timetable.deadline(p, now()) > 0:
+		p.deadlines.pop_back()
+		_changed()
+
+
+# --- Timetable -----------------------------------------------------------------
+
+## Makes the starter categories, once per account.
+func set_up_timetable() -> void:
+	var t := state.timetable
+	if t.set_up:
+		return
+	t.set_up = true
+	if t.categories.is_empty():
+		for starter in TimetableData.STARTERS:
+			var c := CategoryData.new()
+			c.id = new_timetable_id("c")
+			c.name = Text.t("timetable.starter." + starter[0])
+			c.colour = Color(starter[1])
+			t.categories.append(c)
+	save()
+
+
+func new_timetable_id(prefix: String) -> String:
+	return "%s%d_%04x" % [prefix, now(), rng.randi() & 0xffff]
+
+
+## The timetable as it is now, to put back with restore_timetable() (undo).
+func timetable_snapshot() -> Dictionary:
+	return state.timetable.to_dict()
+
+
+func restore_timetable(snapshot: Dictionary) -> void:
+	state.timetable = TimetableData.from_dict(snapshot)
+	_changed()
+
+
+func add_category(c: CategoryData) -> void:
+	var t := state.timetable
+	if t.categories.size() >= TimetableData.MAX_CATEGORIES:
+		return
+	if c.id == "":
+		c.id = new_timetable_id("c")
+	t.categories.append(c)
+	_claim_projects(c)
+	_changed()
+
+
+## Saves changes to a category (its name, colour and projects).
+func update_category(c: CategoryData) -> void:
+	_claim_projects(c)
+	_changed()
+
+
+## A project belongs to one category at most: `c` takes its projects from
+## any other.
+func _claim_projects(c: CategoryData) -> void:
+	for other in state.timetable.categories:
+		if other != c:
+			var kept: Array[String] = []
+			kept.assign(other.projects.filter(func(id): return not id in c.projects))
+			other.projects = kept
+
+
+## Deletes a category and everything in it.
+func delete_category(id: String) -> void:
+	var t := state.timetable
+	t.categories.assign(t.categories.filter(func(c): return c.id != id))
+	var gone := t.activities.filter(func(a): return a.category_id == id).map(func(a): return a.id)
+	t.activities.assign(t.activities.filter(func(a): return a.category_id != id))
+	_forget_marks(gone)
+	_changed()
+
+
+func add_activity(a: ActivityData) -> void:
+	if a.id == "":
+		a.id = new_timetable_id("a")
+	if a.created_unix == 0:
+		a.created_unix = now()
+	state.timetable.activities.append(a)
+	_changed()
+
+
+## Saves `edited` over activity `id` as seen on `day`. `scope` says how
+## much of a repeating one changes: "all" (every day, or one that doesn't
+## repeat), "day" (just `day`: it's taken out of the rule and becomes an
+## activity of its own) or "future" (`day` on: the rule ends the day before
+## and the edit carries on from there, so past days keep what they were).
+func update_activity(id: String, day: int, edited: ActivityData, scope: String = "all") -> void:
+	var t := state.timetable
+	var a := t.activity(id)
+	if a == null:
+		return
+	if scope == "day" and a.repeats():
+		a.skipped.append(day)
+		var one := edited.copy()
+		one.id = new_timetable_id("a")
+		one.repeat = "never"
+		one.until_day = 0
+		one.skipped.clear()
+		one.created_unix = a.created_unix
+		_move_mark(a.id, day, one.id, one.day)
+		t.activities.append(one)
+	elif scope == "future" and a.repeats() and day > a.day:
+		a.until_day = day - 1
+		var rest := edited.copy()
+		rest.id = new_timetable_id("a")
+		rest.created_unix = a.created_unix
+		rest.skipped.assign(a.skipped.filter(func(s): return s >= day))
+		a.skipped.assign(a.skipped.filter(func(s): return s < day))
+		for k in t.done.keys():
+			var bits: PackedStringArray = k.split("@")
+			if bits[0] == a.id and int(bits[1]) >= day:
+				_move_mark(a.id, int(bits[1]), rest.id, int(bits[1]))
+		t.activities.append(rest)
+	else:
+		var keep_id := a.id
+		var keep_made := a.created_unix
+		var i := t.activities.find(a)
+		var now_a := edited.copy()
+		now_a.id = keep_id
+		now_a.created_unix = keep_made
+		t.activities[i] = now_a
+		# Moved to another day: its tick goes with it.
+		if not a.repeats() and not now_a.repeats() and a.day != now_a.day:
+			_move_mark(keep_id, a.day, keep_id, now_a.day)
+	_changed()
+
+
+## Deletes activity `id` as seen on `day`, with the same `scope`s as
+## update_activity().
+func delete_activity(id: String, day: int, scope: String = "all") -> void:
+	var t := state.timetable
+	var a := t.activity(id)
+	if a == null:
+		return
+	if scope == "day" and a.repeats():
+		a.skipped.append(day)
+		t.done.erase(TimetableData.key(id, day))
+	elif scope == "future" and a.repeats() and day > a.day:
+		a.until_day = day - 1
+	else:
+		t.activities.erase(a)
+		_forget_marks([id])
+	_changed()
+
+
+## Ticks an activity's day off by hand, or takes the tick away.
+func set_activity_done(id: String, day: int, on: bool) -> void:
+	var k := TimetableData.key(id, day)
+	if on:
+		state.timetable.done[k] = true
+	else:
+		state.timetable.done.erase(k)
+	_changed()
+
+
+## Notes how full an activity's bar has been shown, without a rebuild.
+func note_seen(id: String, day: int, fraction: float) -> void:
+	state.timetable.seen[TimetableData.key(id, day)] = fraction
+
+
+func _move_mark(from_id: String, from_day: int, to_id: String, to_day: int) -> void:
+	var t := state.timetable
+	for marks in [t.done, t.seen]:
+		var k := TimetableData.key(from_id, from_day)
+		if marks.has(k):
+			marks[TimetableData.key(to_id, to_day)] = marks[k]
+			marks.erase(k)
+
+
+func _forget_marks(ids: Array) -> void:
+	var t := state.timetable
+	for marks in [t.done, t.seen]:
+		for k in marks.keys():
+			if str(k).get_slice("@", 0) in ids:
+				marks.erase(k)
+
+
 # --- Levels ------------------------------------------------------------------
 
 func xp() -> int:

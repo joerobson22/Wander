@@ -23,3 +23,18 @@ static var lifts := false
 ## project on the projects screen), so a sideways drag isn't taken for a
 ## swipe between screens. Cleared by each new press.
 static var sideways := false
+
+
+## Whether screen point `pos` is on control `c` (which may be turned), and
+## if so a screen drag `d` in `c`'s own directions: {"axis": 0 across or 1
+## down, "along": how far along it, "turn": the screen-to-`c` transform
+## (directions only)}. {} when `pos` isn't on it. Lists and swipes use it,
+## so a turned list (the timetable on its side) scrolls along its own axes.
+static func local_drag(c: Control, pos: Vector2, d: Vector2) -> Dictionary:
+	var inv := c.get_global_transform().affine_inverse()
+	if not Rect2(Vector2.ZERO, c.size).has_point(inv * pos):
+		return {}
+	var turn := Transform2D(inv.x, inv.y, Vector2.ZERO).orthonormalized()
+	var local := turn.basis_xform(d)
+	var axis := 0 if absf(local.x) > absf(local.y) else 1
+	return {"axis": axis, "along": local[axis], "turn": turn}

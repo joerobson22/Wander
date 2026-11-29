@@ -26,6 +26,8 @@ var inventory: Dictionary = {}
 ## The walk in progress, or null.
 var active: SessionClock = null
 var settings: Dictionary = default_settings()
+## The timetable: its categories, activities and what's been ticked off.
+var timetable := TimetableData.new()
 
 
 static func default_profile() -> Dictionary:

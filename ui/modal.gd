@@ -13,6 +13,9 @@ const GROW_ROOM := Vector2(12, 4)
 
 static var layer: Control
 static var _stack: Array[Modal] = []
+## Set while the timetable is on its side: popups open turned the same way,
+## so they read the right way up with the phone held sideways.
+static var turned := false
 
 ## Tapping the backdrop or pressing Escape closes it (with a null result).
 var dismissible := true
@@ -55,6 +58,8 @@ static func open(max_width: float = 440.0, can_dismiss: bool = true, padding: in
 	if host == null or not is_instance_valid(host):
 		host = (Engine.get_main_loop() as SceneTree).root
 	host.add_child(m)
+	if turned and host is Control:
+		m._turn_with(host)
 	_stack.append(m)
 	m._animate_in.call_deferred()
 	return m
@@ -322,11 +327,30 @@ func _build(padding: int) -> void:
 	resized.connect(_fit)
 
 
+## Turns the popup on its side over `host`, as the timetable turns: its
+## own bottom along the screen's right edge.
+func _turn_with(host: Control) -> void:
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_turn_fit(host)
+	host.resized.connect(_turn_fit.bind(host))
+
+
+func _turn_fit(host: Control) -> void:
+	size = Vector2(host.size.y, host.size.x)
+	rotation = -PI * 0.5
+	position = Vector2(0.0, host.size.y)
+
+
+## The room the popup has: the screen, or the screen turned on its side.
+func _view() -> Vector2:
+	return size if size.x > 0.0 and size.y > 0.0 else get_viewport_rect().size
+
+
 ## Sizes the card to its content, scrolling inside when it's taller than the screen.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
-	var view := get_viewport_rect().size
+	var view := _view()
 	var pad := card.get_theme_stylebox("panel").get_minimum_size()
 	var w := minf(_max_width, view.x - 24.0) - pad.x
 	_holder.custom_minimum_size.x = w
@@ -343,7 +367,7 @@ func room() -> float:
 	var pad := card.get_theme_stylebox("panel").get_minimum_size()
 	var above := header.get_combined_minimum_size().y + 16.0 if header.visible else 0.0
 	var below := footer.get_combined_minimum_size().y + 16.0 if footer.visible else 0.0
-	return maxf(80.0, get_viewport_rect().size.y - 48.0 - pad.y - above - below)
+	return maxf(80.0, _view().y - 48.0 - pad.y - above - below)
 
 
 ## Scrolls the body so `target` (somewhere inside it) sits in the middle,

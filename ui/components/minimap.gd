@@ -19,7 +19,7 @@ signal picked(cell: Vector2i)
 const CELL := Vector2(10.0, 46.0)
 const GAP := Vector2(5.0, 8.0)
 const PAD := Vector2(9.0, 12.0)
-const ICONS := {"focus": "home", "gifts": "gift", "projects": "clipboard", "profile": "user", "stats": "stats"}
+const ICONS := {"focus": "home", "gifts": "gift", "projects": "clipboard", "profile": "user", "stats": "stats", "timetable": "calendar"}
 const ICON_PX := 24
 ## With a mouse: how long it takes to shrink once the pointer leaves it
 ## (quicker than growing, so it gets out of the way at once).
