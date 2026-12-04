@@ -149,8 +149,10 @@ smaller than 800 × 560 points, so layouts never squash.
   chip; a project's is washed in its Stats colour and its bar fills as you
   focus on that project that day, turning green with a tick at its target.
   Visit after a walk and the bars fill up, with confetti for any newly met.
-  Tap a chip to edit it, tick it done by hand, delete it, or start a walk
-  on it today (backing out returns here). Tap a category's tab to rename
+  Tap a chip to edit it, delete it, or start a walk on it today (backing
+  out returns here). Its long green Done ticks off just that day at once:
+  the popup closes and the chip fills and goes green under confetti ("Not
+  done yet" takes it back off). Tap a category's tab to rename
   it, recolour it or pick the projects that land in it; "Add category"
   (under the bands, or beside the timetable on its side) adds up to six. Deadlines show as banners on their day. Busy categories
   get more height; past days don't count. On phones the rotate button
@@ -348,10 +350,18 @@ tests/           headless unit tests and the smoke run
   (`Pane.title_row`). Screens are laid out with `Pane.frame()`, which never
   scrolls: content fits the window, and only a panel's own list scrolls
   (`UI.scroll_area`).
+- **Scrolling:** every list moves the same way, through `ui/smooth_scroll.gd`
+  (no per-list code). The wheel glides; a drag anywhere on a list scrolls
+  it, and a flick carries on and slows like an iPhone's (a press stops it);
+  past its ends it stretches and springs back (`SmoothScroll.no_stretch`
+  opts a list out, as the timetable's days do). Lists with hidden
+  scrollbars (the timetable) move just the same.
 - **Pointer:** anything tappable shows a grab hand (`ui/cursor.gd`). There are no tooltips.
 - **Sorting:** every sort menu is a `Dropdown` ("Sort by"). Picking the current
   option again flips its arrow, then reverses the order;
-  `Dropdown.for_setting` remembers the choice.
+  `Dropdown.for_setting` remembers the choice. `Dropdown.captioned` puts its
+  name above the pill so the pill shows just the choice (the projects screen
+  and choosing a pet).
 
 ## Changing the words (no code needed)
 

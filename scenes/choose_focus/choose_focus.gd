@@ -82,6 +82,8 @@ var _close: Button
 var _top: Control
 var _left: Button
 var _sort: Dropdown
+## The sort menu with its caption.
+var _sort_box: Control
 var _bottom: Control
 ## The paw at the top right; a tick while adopting.
 var _new: Button
@@ -136,10 +138,14 @@ func _ready() -> void:
 	_left = _bin_button()
 	buttons.add_child(_left)
 	buttons.add_child(UI.spacer())
-	_sort = Dropdown.for_setting(sorts(), SORT_KEY, sorts()[0][0], true).on_scenery(56)
+	# Like the projects screen's menus: just the choice on the pill, named
+	# above it (in light words, over the scenery).
+	_sort = Dropdown.for_setting(sorts(), SORT_KEY, sorts()[0][0], true)
+	_sort.accessibility_name = Text.t("common.sort_by")
 	_sort.opens_up = true
 	_sort.chosen.connect(func(_by, _reversed): _build_pick(_current_pet_id()))
-	buttons.add_child(_sort)
+	_sort_box = Dropdown.captioned(Text.t("common.sort_by"), _sort, true)
+	buttons.add_child(_sort_box)
 
 	_build_pick()
 	_style_top(false)
@@ -511,7 +517,7 @@ func _build_pick(select_id: String = "") -> void:
 	_refresh_project_pill()
 	_left.disabled = _pet_list.is_empty()
 	# Nothing to sort with fewer than two pets.
-	_sort.visible = _pet_list.size() > 1
+	_sort_box.visible = _pet_list.size() > 1
 	_set_icon(_left, "bin", Text.t("choose_focus.delete_pet"))
 	if _pet_list.is_empty():
 		_words.add_child(_shadowed(UI.label(Text.t("choose_focus.no_pets_title"), 30, UI.ON_DARK, true, 600)))

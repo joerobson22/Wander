@@ -506,16 +506,30 @@ func _run() -> void:
 	# tap on its header folds it again.
 	var first_fold: Control = ongoing_panels[0]._fold
 	check(first_fold.open == 0.0 and ongoing_panels[0].size.y < 90.0, "projects start folded to their header (%.0f tall)" % ongoing_panels[0].size.y)
+	# On a small window (CI's is 360 square) the list may start low enough
+	# that the first panel's header is off the bottom: scroll it on show.
+	var panels_scroll: ScrollContainer = projects_pane.scroll
+	if panels_scroll:
+		panels_scroll.ensure_control_visible(ongoing_panels[0])
+		await _wait(5)
 	var head_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(70, 26)
 	await _drag(head_at, head_at, 1)
 	await _wait(5)
 	check(first_fold.open > 0.0 and first_fold.open < 1.0, "it opens out smoothly (%.2f)" % first_fold.open)
 	await _wait(30)
 	check(first_fold.open == 1.0 and ongoing_panels[0].size.y > 200.0, "a tap opens it out (%.0f tall)" % ongoing_panels[0].size.y)
-	var inside_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(ongoing_panels[0].size.x * 0.5, ongoing_panels[0].size.y - 30.0)
+	# Lower down, but still on the screen and in the list (scrolled up to
+	# the top of the list first, for a small window).
+	if panels_scroll:
+		panels_scroll.scroll_vertical += int(ongoing_panels[0].get_global_rect().position.y - panels_scroll.get_global_rect().position.y)
+		await _wait(5)
+	var first_rect: Rect2 = ongoing_panels[0].get_global_rect()
+	var list_bottom: float = panels_scroll.get_global_rect().end.y if panels_scroll else main.size.y
+	var inside_at := Vector2(first_rect.get_center().x, minf(first_rect.end.y - 30.0, minf(list_bottom, main.size.y) - 12.0))
 	await _drag(inside_at, inside_at, 1)
 	await _wait(30)
 	check(first_fold.open == 1.0, "a tap lower down leaves it open")
+	head_at = ongoing_panels[0].get_global_rect().position + Vector2(70, 26)
 	await _drag(head_at, head_at, 1)
 	await _wait(30)
 	check(first_fold.open == 0.0, "a tap on its header folds it again")
@@ -871,6 +885,7 @@ func _run() -> void:
 		await _wheel(list_mid, MOUSE_BUTTON_WHEEL_UP)
 		await _wait(30)
 		check(rewards._scroll.scroll_vertical == 0, "and stops at the top (%d)" % rewards._scroll.scroll_vertical)
+		await _flick_checks(rewards._scroll)
 		_close_modal()
 		await _wait(15)
 		await _drag(pic.position + Vector2(pic.size.x * 0.5, pic.size.y * 0.4), pic.position + Vector2(pic.size.x * 0.5, pic.size.y * 0.4), 1)
@@ -1061,10 +1076,14 @@ func _run() -> void:
 	if main.size.y >= 600.0:
 		check(chooser._words.get_rect().end.y < chooser._scenery.path_y() - chooser.PET_HEIGHT * 0.86, "words above the pets")
 	check(chooser._under.text.contains("walked") and chooser._under.text.contains("adopted") and chooser._under.position.y > chooser._scenery.path_y(), "kind, time and adoption under the pet")
-	# The sort menu sits bottom right, level with the bin, and opens upwards.
+	# The sort menu sits bottom right, like the projects screen's: just the
+	# choice on the pill, "Sort by" above it, the two as tall as the bin
+	# beside them. It opens upwards.
 	var sort_rect: Rect2 = chooser._sort.get_global_rect()
 	var bin_rect: Rect2 = chooser._left.get_global_rect()
-	check(absf(sort_rect.get_center().y - bin_rect.get_center().y) < 1.0 and sort_rect.end.x <= main.size.x - 15.0, "the sort menu is level with the bin, on the right")
+	var box_rect: Rect2 = chooser._sort_box.get_global_rect()
+	check(absf(box_rect.get_center().y - bin_rect.get_center().y) < 2.0 and sort_rect.end.x <= main.size.x - 15.0, "the sort menu is level with the bin, on the right (%s, %s)" % [box_rect, bin_rect])
+	check(not chooser._sort.text.contains(":") and chooser._sort_box.get_child(0).text == "Sort by", "the pill shows just the choice, named above (%s)" % chooser._sort.text)
 	chooser._sort._open()
 	await _wait(20)
 	var sort_card: Control = chooser._sort._menu.get_child(0)
@@ -1619,7 +1638,8 @@ func _run() -> void:
 		check(hilltop.position.x + hilltop.size.x >= main.size.x and hilltop.position.x <= 0.0, "with no edge showing")
 		app.go("focus")
 		await _wait(50)
-		app.go("stats")
+		# Projects is the screen below (stats moved to the right).
+		app.go("projects")
 		await _wait(50)
 		check(hilltop.position.y < 0.0 or hilltop.position.y + hilltop.size.y < main.size.y, "looking down lifts the layers")
 		check(backdrop._skirts[4].visible and hilltop.position.y + hilltop.size.y + backdrop._skirts[4].size.y >= main.size.y, "and ground fills in below them")
@@ -2641,6 +2661,56 @@ func _point(at: Vector2) -> void:
 
 
 ## One notch of the mouse wheel at `at`.
+## A list keeps a flick's momentum, as on a phone: it carries on after
+## letting go and slows to a stop; pulled past its top it stretches (less
+## than the pull) and springs back on letting go; a press while it's
+## still moving stops it.
+func _flick_checks(sc: ScrollContainer) -> void:
+	var smooth := _class("res://ui/smooth_scroll.gd")
+	var content: Control = smooth._content(sc)
+	var mid := sc.get_global_rect().get_center()
+	# Presses well inside the list (a small window's popup is small).
+	var h := minf(90.0, sc.get_global_rect().size.y * 0.4)
+	sc.scroll_vertical = 0
+	await _wait(5)
+	await _drag(mid + Vector2(0, h), mid - Vector2(0, h), 6)
+	var let_go := sc.scroll_vertical
+	await _wait(8)
+	check(sc.scroll_vertical > let_go + 8, "a flick carries on after letting go (%d, then %d)" % [let_go, sc.scroll_vertical])
+	await _wait(150)
+	var settled := sc.scroll_vertical
+	await _wait(10)
+	check(settled == sc.scroll_vertical and settled > let_go, "and slows to a stop (%d)" % settled)
+	# A press while it's moving stops it there (and doesn't tap).
+	sc.scroll_vertical = 0
+	await _wait(5)
+	await _drag(mid + Vector2(0, h * 0.45), mid - Vector2(0, h * 0.45), 6)
+	await _wait(2)
+	var gliding := sc.scroll_vertical
+	await _wait(2)
+	check(sc.scroll_vertical > gliding, "a gentler flick is still going (%d, then %d)" % [gliding, sc.scroll_vertical])
+	await _drag(mid, mid, 1)
+	var stopped := sc.scroll_vertical
+	await _wait(20)
+	check(is_instance_valid(sc) and sc.scroll_vertical == stopped, "a press stops a moving list (%d)" % stopped)
+	if not is_instance_valid(sc):
+		return
+	# Down a little, then pulled 150 past the top in the same drag.
+	sc.scroll_vertical = 0
+	await _wait(5)
+	var rest := content.position.y
+	var at := mid - Vector2(0, h * 0.6)
+	await _drag(at, at - Vector2(0, 30), 4, 0.0, false)
+	await _drag_on(at - Vector2(0, 30), at + Vector2(0, 150), 8, false)
+	await _wait(2)
+	var pulled := content.position.y - rest
+	check(sc.scroll_vertical == 0 and pulled > 20.0 and pulled < 150.0, "pulled past the top it stretches, less than the pull (%.0f)" % pulled)
+	await _shot("list_stretched")
+	await _drag_on(at + Vector2(0, 150), at + Vector2(0, 150), 1)
+	await _wait(60)
+	check(is_equal_approx(content.position.y, rest) and sc.scroll_vertical == 0, "and springs back when let go (%.0f)" % (content.position.y - rest))
+
+
 func _wheel(at: Vector2, button: MouseButton) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
