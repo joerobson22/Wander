@@ -114,7 +114,7 @@ func _on_added(n: Node) -> void:
 ## allowed to (even with its bar hidden) and there's more than fits.
 static func can_scroll(sc: ScrollContainer, axis: int) -> bool:
 	var mode := sc.horizontal_scroll_mode if axis == 0 else sc.vertical_scroll_mode
-	var bar: ScrollBar = sc.get_h_scroll_bar() if axis == 0 else sc.get_v_scroll_bar()
+	var bar: ScrollBar = [sc.get_h_scroll_bar(), sc.get_v_scroll_bar()][axis]
 	return mode != ScrollContainer.SCROLL_MODE_DISABLED and bar.max_value - bar.page > bar.min_value
 
 
@@ -383,7 +383,7 @@ func _on_input(e: InputEvent, sc: ScrollContainer) -> void:
 		sideways = true
 	if (sideways and not can_across) or (not sideways and not can_down):
 		return
-	var bar: ScrollBar = sc.get_h_scroll_bar() if sideways else sc.get_v_scroll_bar()
+	var bar: ScrollBar = [sc.get_v_scroll_bar(), sc.get_h_scroll_bar()][int(sideways)]
 	var factor: float = mb.factor if mb.factor > 0.0 else 1.0
 	var from: float = _target.get(bar, bar.value)
 	var to := clampf(from + way * bar.page * NOTCH * factor, bar.min_value, _most(bar))
@@ -419,7 +419,7 @@ func _on_pan(pan: InputEventPanGesture, sc: ScrollContainer) -> void:
 		while up:
 			var at := up as ScrollContainer
 			if at and at.is_visible_in_tree() and can_scroll(at, axis):
-				var bar: ScrollBar = at.get_h_scroll_bar() if axis == 0 else at.get_v_scroll_bar()
+				var bar: ScrollBar = [at.get_h_scroll_bar(), at.get_v_scroll_bar()][axis]
 				var to := clampf(bar.value + bar.page * d / 8.0, bar.min_value, _most(bar))
 				if not is_equal_approx(to, bar.value):
 					_stop(bar)
