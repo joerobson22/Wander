@@ -175,7 +175,7 @@ texture_filter = 1
 scale = Vector2(3.33333, 3.33333)
 texture = ExtResource("1_frames")
 centered = false
-offset = Vector2(-16, -23)
+offset = Vector2(-15, -22)
 hframes = 7
 frame = 4
 
