@@ -473,7 +473,32 @@ func _run() -> void:
 	# Ongoing first: each project with its podiums of pets and places.
 	check(projects_pane._filter() == "ongoing", "projects opens on ongoing")
 	var filter: Node = _find(projects_pane, func(n): return _is(n, "dropdown.gd") and not n.sortable)
-	check(filter != null and filter.get_parent().get_global_rect().end.x - filter.get_global_rect().end.x < 4.0 and filter.get_global_rect().position.y < 90.0, "the filter is in the top right")
+	var sorter: Node = _find(projects_pane, func(n): return _is(n, "dropdown.gd") and n.sortable)
+	check(filter != null and sorter != null and absf(filter.get_global_rect().get_center().y - sorter.get_global_rect().get_center().y) < 1.0
+		and filter.get_global_rect().end.x < sorter.get_global_rect().position.x, "Filter and Sort sit side by side")
+	if filter and sorter:
+		for menu in [[filter, "Filter by"], [sorter, "Sort by"]]:
+			var named: Label = _find(menu[0].get_parent(), func(n): return n is Label and n.text == menu[1])
+			check(named != null and named.get_global_rect().end.y <= menu[0].get_global_rect().position.y + 1.0
+				and absf(named.get_global_rect().position.x - menu[0].get_global_rect().position.x) < 2.0, "\"%s\" over its menu, left aligned" % menu[1])
+		check(not sorter.text.begins_with("Sort by"), "the sort menu just names its sort (%s)" % sorter.text)
+	var plus: Button = _find(projects_pane, func(n): return n is Button and n.accessibility_name == "New project")
+	check(plus != null and plus.get_global_rect().position.y < 90.0 and plus.get_global_rect().end.x > main.size.x * 0.8, "a + in the top right")
+	if plus:
+		plus.pressed.emit()
+		await _wait(25)
+		check(_class("res://ui/modal.gd").is_open(), "it opens the new project popup")
+		await _shot("projects_new")
+		_close_modal()
+		await _wait(20)
+	# Every name and time starts at the same place, whatever the name's length.
+	var heads: Array = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
+	var time_x := {}
+	for hp in heads:
+		var t: Label = _find(hp._header, func(n): return n is Label and n.text.ends_with("m") and n.get_theme_color("font_color") == _class("res://ui/ui.gd").ACCENT)
+		if t:
+			time_x[roundi(t.get_global_rect().position.x)] = true
+	check(time_x.size() == 1, "the times line up down the list (%s)" % [time_x.keys()])
 	var ongoing_panels: Array = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
 	var podiums: Array = []
 	check(ongoing_panels.size() == app.state.active_projects().size(), "one panel per ongoing project (%d)" % ongoing_panels.size())
@@ -515,8 +540,29 @@ func _run() -> void:
 	var top_pets: Array = _class("res://core/stats.gd").ranked(app.state.project(ongoing_panels[0].project_id).pets)
 	var first_name: Label = _find(podiums[0], func(n): return n is Label and n.text == app.state.pet(top_pets[0][0]).name)
 	check(first_name != null, "the pet that walked most is first")
-	check(_find(ongoing_panels[0], func(n): return n is Button and not _is(n, "dropdown.gd") and not _is(n, "deadline_button.gd")) == null, "an ongoing project has no grade button")
-	check(_find(ongoing_panels[0], func(n): return _is(n, "deadline_button.gd")) != null, "but a deadline in its corner")
+	check(_find(ongoing_panels[0]._header, func(n): return n is Button and not _is(n, "dropdown.gd") and not _is(n, "deadline_button.gd") and not _is(n, "category_button.gd")) == null, "an ongoing project has no grade button")
+	var deadline_in: Control = _find(ongoing_panels[0], func(n): return _is(n, "deadline_button.gd"))
+	var category_in: Control = _find(ongoing_panels[0], func(n): return _is(n, "category_button.gd"))
+	check(deadline_in != null and category_in != null and category_in.get_global_rect().end.x <= deadline_in.get_global_rect().position.x
+		and absf(category_in.get_global_rect().get_center().y - deadline_in.get_global_rect().get_center().y) < 1.5, "a category beside the deadline in its corner")
+	if category_in:
+		category_in.pressed.emit()
+		await _wait(25)
+		var chip_row: Node = _find(_class("res://ui/modal.gd").layer, func(n): return _is(n, "choice_pills.gd"))
+		check(chip_row != null, "the category button lists the timetable's categories")
+		await _shot("projects_category")
+		var pid: String = ongoing_panels[0].project_id
+		var cat: Object = app.state.timetable.categories[0]
+		_close_modal()
+		await _wait(15)
+		app.set_project_category(pid, cat.id)
+		await _wait(20)
+		var filled: Control = _find(projects_pane, func(n): return _is(n, "category_button.gd") and n.project_id == pid)
+		check(filled != null and filled._colour == cat.colour, "once in one, it fills with that category's colour")
+		check(app.state.timetable.category_for_project(pid) == cat, "and the timetable files it there too")
+		ongoing_panels = _all(projects_pane, func(n): return _is(n, "project_panel.gd"))
+		podiums = _all(ongoing_panels[0], func(n): return _is(n, "podium.gd"))
+		filter = _find(projects_pane, func(n): return _is(n, "dropdown.gd") and not n.sortable)
 	for panel in ongoing_panels:
 		for pod in _all(panel, func(n): return _is(n, "podium.gd")):
 			for l in _all(pod, func(n): return n is Label):
@@ -601,40 +647,45 @@ func _run() -> void:
 	check(is_instance_valid(stats_panel), "sorting doesn't rebuild the screen")
 	await _shot("completed_by_grade")
 
-	# Swiping a project left completes it, with confetti; right deletes it,
-	# and Undo brings it back. Neither moves to another screen.
+	# Swiping a project no longer completes or deletes it (that swipe now
+	# changes screen): an open project has a bin and a Complete button.
 	app.set_setting("projects_filter", "ongoing")
 	await _wait(30)
 	var going: int = app.state.active_projects().size()
 	var row: Control = _find(projects_pane, func(n): return _is(n, "swipe_row.gd"))
+	check(row != null and not row.swipeable, "projects don't swipe")
 	var row_id: String = row.content.project_id
-	projects_pane.scroll.ensure_control_visible(row)
-	await _wait(5)
-	var r: Rect2 = row.get_global_rect()
-	var y: float = maxf(r.position.y, projects_pane.scroll.get_global_rect().position.y) + 30.0
-	await _drag(Vector2(r.end.x - 30.0, y), Vector2(r.end.x - 30.0 - r.size.x * 0.3, y), 8, 0.0, false)
-	await _wait(2)
-	check(row._offset < -r.size.x * 0.2 and main._at == Vector2i(0, 1), "the panel follows the finger, not the screen")
-	await _shot("projects_swiping")
-	await _drag_on(Vector2(r.end.x - 30.0 - r.size.x * 0.3, y), Vector2(r.end.x - 30.0 - r.size.x * 0.5, y), 4)
-	await _wait(20)
-	await _shot("projects_confetti")
-	await _wait(80)
-	check(app.state.project(row_id).is_complete() and app.state.active_projects().size() == going - 1, "a long swipe left completes it")
+	projects_pane._open[row_id] = true
+	projects_pane.rebuild()
+	await _wait(30)
+	row = _find(projects_pane, func(n): return _is(n, "swipe_row.gd") and n.content.project_id == row_id)
+	var finish_button: Button = _find(row, func(n): return n is Button and n.text == "Complete")
+	var bin: Button = _find(row, func(n): return n is Button and n.accessibility_name.begins_with("Delete"))
+	check(finish_button != null and bin != null, "an open project has Complete and a bin")
+	if finish_button and bin:
+		check(bin.get_global_rect().position.x < finish_button.get_global_rect().position.x
+			and absf(bin.get_global_rect().get_center().y - finish_button.get_global_rect().get_center().y) < 1.5, "side by side along its bottom")
+		projects_pane.scroll.ensure_control_visible(finish_button)
+		await _wait(5)
+		await _shot("projects_actions")
+		finish_button.pressed.emit()
+		await _wait(20)
+		await _shot("projects_confetti")
+		await _wait(80)
+	check(app.state.project(row_id).is_complete() and app.state.active_projects().size() == going - 1, "Complete completes it")
 	check(main._at == Vector2i(0, 1), "and the screen stays put")
 	check(_find(_class("res://ui/modal.gd").layer, func(n): return n is Button and n.text == "Undo") != null, "completing it offers Undo too")
 	row = _find(projects_pane, func(n): return _is(n, "swipe_row.gd"))
 	row_id = row.content.project_id
-	projects_pane.scroll.ensure_control_visible(row)
-	await _wait(5)
-	r = row.get_global_rect()
-	y = maxf(r.position.y, projects_pane.scroll.get_global_rect().position.y) + 30.0
-	await _drag(Vector2(r.position.x + 30.0, y), Vector2(r.position.x + 30.0 + r.size.x * 0.15, y), 6)
+	projects_pane._open[row_id] = true
+	projects_pane.rebuild()
 	await _wait(30)
-	check(app.state.project(row_id) != null and row._offset == 0.0, "a short swipe springs back")
-	await _drag(Vector2(r.position.x + 30.0, y), Vector2(r.position.x + 30.0 + r.size.x * 0.55, y), 8)
-	await _wait(60)
-	check(app.state.project(row_id) == null, "a long swipe right deletes it")
+	row = _find(projects_pane, func(n): return _is(n, "swipe_row.gd") and n.content.project_id == row_id)
+	bin = _find(row, func(n): return n is Button and n.accessibility_name.begins_with("Delete"))
+	if bin:
+		bin.pressed.emit()
+		await _wait(60)
+	check(app.state.project(row_id) == null, "the bin deletes it")
 	var undo: Button = _find(_class("res://ui/modal.gd").layer, func(n): return n is Button and n.text == "Undo")
 	check(undo != null, "with an Undo button")
 	await _shot("projects_deleted")
@@ -642,6 +693,13 @@ func _run() -> void:
 		undo.pressed.emit()
 		await _wait(30)
 	check(app.state.project(row_id) != null, "Undo brings it back")
+	app.set_setting("projects_filter", "completed")
+	await _wait(30)
+	var done_row: Control = _find(projects_pane, func(n): return _is(n, "swipe_row.gd"))
+	projects_pane._open[done_row.content.project_id] = true
+	projects_pane.rebuild()
+	await _wait(30)
+	check(_find(projects_pane, func(n): return n is Button and n.text == "Reopen") != null, "a completed project offers Reopen instead")
 	# Showing them all, a project completed holds its green flash under the
 	# confetti, fades, the list closes up, then it rises back in where it
 	# now belongs.

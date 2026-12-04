@@ -20,11 +20,17 @@ extends PanelContainer
 signal grade_pressed(project_id: String)
 ## The body opened out or folded away (`open`), by a tap.
 signal toggled(open: bool)
+## Its delete (+1) or complete / reopen (-1) button was tapped: the same
+## directions as a swipe (ProjectSwipes.act).
+signal acted(direction: int)
 
 ## Narrower than this, the two podiums stack.
 const PODIUMS_SIDE_BY_SIDE := 480.0
 ## How long the body takes to open out or fold away.
 const FOLD_TIME := 0.3
+
+## Narrower than this, the Projects screen's headers use the phone's sizes.
+const SMALL_WIDTH := 600.0
 
 var project_id := ""
 var _header: Control
@@ -39,7 +45,8 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	var sb := UI.box(Color.TRANSPARENT if flat else UI.SURFACE, Color.TRANSPARENT, 24)
 	if not flat:
 		UI.with_shadow(sb, 0.8)
-	sb.set_content_margin_all(16)
+	# Phones' Projects screen is narrow: a slimmer edge leaves the name room.
+	sb.set_content_margin_all(12 if folds and small() else 16)
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -54,43 +61,88 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	# ongoing and completed ones line up the same height.
 	if gradeable:
 		top.custom_minimum_size.y = _GradeButton.SIZE
-	top.add_child(_status_badge(p.is_complete()))
-	var title := UI.trimmed(p.name, 21, UI.INK, true, 600)
-	# The name takes what it needs (up to the room there is) and the time
-	# follows straight after it.
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(title)
-	var bar := UI.label("|", 18, UI.LINE, false, 600)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(bar)
-	var time := UI.label(Stats.format_duration(App.state.project_seconds(p.id)), 17, UI.ACCENT, true, 600)
+	# A narrow window gets the phone's smaller header, so the corner fits.
+	var phone := small()
+	top.add_child(_status_badge(p.is_complete(), 26 if folds and phone else 30))
+	var title := UI.trimmed(p.name, 17 if folds and phone else 21, UI.INK, true, 600)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var time_size := 14 if folds and phone else 17
+	var time := UI.label(Stats.format_duration(App.state.project_seconds(p.id)), time_size, UI.ACCENT, true, 600)
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(time)
-	head.add_child(UI.spacer())
-	UI.fit_name(title, head)
-	top.add_child(head)
+	var bar := UI.label("|", time_size + 1, UI.LINE, false, 600)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if folds:
+		# On the Projects screen every panel's name and time sit in the same
+		# place: the name has the room left over (trimmed sooner if it's
+		# long), the time a column as wide as the longest time, and the
+		# corner a fixed width whatever's in it.
+		# The name column is as wide as the longest name of any project (so
+		# shorter names get room after them), or what room there is.
+		title.size_flags_horizontal = Control.SIZE_FILL
+		top.add_child(title)
+		var times := UI.hbox(8)
+		times.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# (No bar between them on a phone: the room goes to the name.)
+		if not phone:
+			times.add_child(bar)
+		time.custom_minimum_size.x = time_width(time_size)
+		times.add_child(time)
+		top.add_child(times)
+		top.add_child(UI.spacer())
+		var want := name_width(title.get_theme_font_size("font_size"))
+		top.resized.connect(func():
+			var others := 0.0
+			for c in top.get_children():
+				if c != title and c.visible:
+					others += c.get_combined_minimum_size().x
+			var room := top.size.x - others - top.get_theme_constant("separation") * (top.get_child_count() - 1)
+			var w := floorf(clampf(want, 0.0, maxf(room, 0.0)))
+			if absf(title.custom_minimum_size.x - w) > 0.5:
+				title.custom_minimum_size.x = w)
+	else:
+		# The name takes what it needs (up to the room there is) and the time
+		# follows straight after it.
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(title)
+		head.add_child(bar)
+		head.add_child(time)
+		head.add_child(UI.spacer())
+		UI.fit_name(title, head)
+		top.add_child(head)
+	var corner := UI.hbox(8)
+	corner.alignment = BoxContainer.ALIGNMENT_END
+	corner.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if folds:
+		corner.custom_minimum_size.x = corner_width()
+	top.add_child(corner)
 	var graded := p.is_complete() and p.grade != "" and not Content.grade(p.grade).is_empty()
 	var grade_button: _GradeButton = null
 	if gradeable and p.is_complete():
 		grade_button = _GradeButton.new(p.grade if graded else "")
 		grade_button.pressed.connect(func(): grade_pressed.emit(project_id))
-		top.add_child(grade_button)
+		corner.add_child(grade_button)
 	var deadline_button: DeadlineButton = null
+	var category_button: CategoryButton = null
 	if gradeable and not p.is_complete():
-		deadline_button = DeadlineButton.new(p)
-		top.add_child(deadline_button)
-	elif graded:
+		if folds:
+			category_button = CategoryButton.new(p, CategoryButton.PHONE_SIZE if phone else CategoryButton.SIZE)
+			corner.add_child(category_button)
+		deadline_button = DeadlineButton.new(p, folds and phone, folds)
+		corner.add_child(deadline_button)
+	elif graded and not gradeable:
 		var badge := UI.grade_badge(p.grade, 42)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		top.add_child(badge)
+		corner.add_child(badge)
 	var close_button: Button = null
 	if on_close.is_valid():
 		close_button = UI.ghost_button("close", Text.t("common.close"), on_close)
 		close_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		top.add_child(close_button)
+		corner.add_child(close_button)
+	if corner.get_child_count() == 0 and not folds:
+		corner.visible = false
 	col.add_child(top)
 
 	# The body, which folds away under the header. Its gap from the header
@@ -103,7 +155,7 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	col.add_child(_fold)
 	body.add_child(_rarity_counts(App.state.project_gifts(p.id)))
 	body.add_child(UI.divider())
-	var stops: Array[Control] = [grade_button, deadline_button, close_button]
+	var stops: Array[Control] = [grade_button, deadline_button, category_button, close_button]
 	if App.phone_layout():
 		var one := _one_podium(p)
 		body.add_child(one)
@@ -124,9 +176,28 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	var bias := App.tz_bias()
 	var when := Text.t("project.dates", {"from": Stats.format_date(p.created_unix, bias), "to": Stats.format_date(p.completed_unix, bias)}) \
 		if p.is_complete() else Text.t("project.started", {"date": Stats.format_date(p.created_unix, bias)})
+	# A phone's deadline corner is just the badge: when it's due goes here.
+	var due := Timetable.deadline(p, App.now()) if folds and phone and not p.is_complete() else 0
+	if due > 0:
+		when = Text.t("project.dates_due", {"dates": when, "due": DeadlineButton.when_text(due)})
 	var dates := UI.label(when, 12, UI.INK_FAINT, false, 700)
 	dates.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	body.add_child(dates)
+	if folds:
+		# Along the bottom: delete (red, with a few seconds to undo) on the
+		# left; complete (green), or reopen (grey) a completed one, on the right.
+		var actions := UI.hbox(10)
+		var bin := UI.round_button("bin", Text.t("project.delete", {"project": p.name}), func(): acted.emit(1), UI.DANGER, UI.ON_COLOUR, 46)
+		actions.add_child(bin)
+		actions.add_child(UI.spacer())
+		var done := p.is_complete()
+		var finish := UI.button(Text.t("project.reopen" if done else "project.complete"), func(): acted.emit(-1), "quiet" if done else "accent")
+		finish.icon = Icons.texture("hourglass" if done else "check", 18, UI.INK if done else Color.WHITE, 2.6)
+		finish.custom_minimum_size = Vector2(150, 46)
+		actions.add_child(finish)
+		body.add_child(actions)
+		stops.append(bin)
+		stops.append(finish)
 	UI.ignore_mouse(self)
 	for b in stops:
 		if b:
@@ -144,6 +215,41 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 			else:
 				return
 			toggled.emit(is_open()))
+
+
+## How wide the Projects screen's time column is at `font_size`: room for
+## the longest time of any project, so every panel's time lines up.
+static func time_width(font_size: int) -> float:
+	var font := UI.font(true, 600)
+	var widest := 0.0
+	for p in App.state.projects:
+		var text := Stats.format_duration(App.state.project_seconds(p.id))
+		widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return ceilf(widest) + 2.0
+
+
+## How wide the Projects screen's name column wants to be at `font_size`:
+## the longest name of any project.
+static func name_width(font_size: int) -> float:
+	var font := UI.font(true, 600)
+	var widest := 0.0
+	for p in App.state.projects:
+		widest = maxf(widest, font.get_string_size(p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return ceilf(widest) + 4.0
+
+
+## The Projects screen's corner (category and deadline, or the grade): as
+## wide on every panel, so names and times line up whatever's in it.
+static func corner_width() -> float:
+	if small():
+		return CategoryButton.PHONE_SIZE + 8.0 + DeadlineButton.COMPACT_WIDTH
+	return CategoryButton.SIZE + 8.0 + DeadlineButton.wide_width()
+
+
+## Whether the Projects screen's headers use the phone's smaller sizes: on
+## a phone, or a window too narrow for the full-size corner.
+static func small() -> bool:
+	return App.phone_layout() or (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x < SMALL_WIDTH
 
 
 ## Whether the body is showing (or on its way out).
@@ -235,9 +341,9 @@ static func _podium_for(p: ProjectData, which: String) -> Podium:
 
 ## A small round badge: an hourglass on amber while a project's going, a
 ## tick on green once it's done.
-static func _status_badge(done: bool) -> Control:
+static func _status_badge(done: bool, across: int = 30) -> Control:
 	var badge := UI.panel(UI.SUCCESS if done else UI.SERIES[1], 999, 0)
-	badge.custom_minimum_size = Vector2(30, 30)
+	badge.custom_minimum_size = Vector2(across, across)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.accessibility_name = Text.t("project.completed" if done else "project.ongoing")

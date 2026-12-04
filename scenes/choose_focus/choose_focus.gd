@@ -119,6 +119,7 @@ func _ready() -> void:
 	row.add_child(UI.spacer())
 	_new = UI.round_button("paw_add", Text.t("choose_focus.new_pet"), _on_new, UI.SURFACE, UI.INK, 48)
 	row.add_child(_new)
+	_refresh_new_badge()
 
 	var bottom := MarginContainer.new()
 	_bottom = bottom
@@ -373,6 +374,7 @@ func _fit_place_grid() -> void:
 ## under it (with `slide`; else it's simply there).
 func _refresh_places(slide: bool = false) -> void:
 	var current := _place_id()
+	var new_places := App.new_places()
 	var only := _only_in(_current_pet())
 	for id in _places:
 		var button: Button = _places[id]
@@ -382,7 +384,12 @@ func _refresh_places(slide: bool = false) -> void:
 		var open: bool = unlocked and (only == "" or id == only)
 		var ink := UI.ACCENT if on else Color(UI.INK_SOFT, 1.0 if open else 0.45)
 		button.get_node("Lock").visible = not unlocked
+		# A red dot: unlocked, and not walked in yet.
+		var fresh: bool = id in new_places
+		UI.set_badge(button, fresh, 12.0)
 		button.accessibility_name = _place_title(id) if unlocked else Text.t("choose_focus.place_locked_name", {"place": _place_title(id), "rule": Unlocks.describe(Content.unlock_rule("place", id))})
+		if fresh:
+			button.accessibility_name = Text.t("choose_focus.place_new_name", {"place": _place_title(id)})
 		UI.style_button(button, Color.TRANSPARENT, ink, 14)
 		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 			(button.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(0)
@@ -887,6 +894,14 @@ func _new_project(m: Modal) -> void:
 			part.remove_child(c)
 			c.queue_free()
 	m.footer.visible = false
+	fill_new_project(m)
+
+
+## Fills popup `m` with the new project form: a name box and a "Create
+## project" button. Making it picks it for the next walk, says so, closes
+## the popup and calls `made` with the project. The Projects screen's + uses
+## it too, so both start projects the same way.
+static func fill_new_project(m: Modal, made: Callable = Callable()) -> void:
 	m.header.add_child(m.heading_row(Text.t("choose_focus.new_project")))
 	var edit := LineEdit.new()
 	edit.placeholder_text = Text.t("choose_focus.project_placeholder")
@@ -907,6 +922,8 @@ func _new_project(m: Modal) -> void:
 		App.set_setting("last_project", p.id)
 		Toast.show_text(Text.t("choose_focus.project_started", {"project": title}), "check")
 		m.close()
+		if made.is_valid():
+			made.call(p)
 	m.body.add_child(UI.button(Text.t("choose_focus.create_project"), create, "accent"))
 	edit.text_submitted.connect(func(_t): create.call())
 	edit.grab_focus.call_deferred()
@@ -933,6 +950,7 @@ func _show_mode(adopting: bool, select_id: String = "") -> void:
 	if not adopting:
 		_new.disabled = false
 		_build_pick(select_id)
+	_refresh_new_badge()
 	# The bin and the sort menu at the bottom are for the pets you have.
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [_left, _sort]:
@@ -1011,10 +1029,20 @@ func _build_adopt() -> void:
 
 	var items: Array[Control] = []
 	var first_open := -1
+	# Animals unlocked since you last looked say "New" (and the carousel
+	# starts on the first of them); each counts as seen once it's centred.
+	var fresh := App.new_animals()
 	for i in Content.animals.size():
 		var a: Dictionary = Content.animals[i]
 		var open := App.is_unlocked("animal", a["id"])
 		items.append(_pet(a["id"], Content.animal_default_colours(a["id"]), 150.0, not open))
+		if a["id"] in fresh:
+			var tag := _new_tag()
+			items[-1].add_child(tag)
+			# Over the animal, which stands a little left of the stage's middle.
+			tag.position = Vector2(items[-1].custom_minimum_size.x * 0.44 - tag.get_combined_minimum_size().x * 0.5, 0.0)
+			if first_open < 0 or not Content.animals[first_open]["id"] in fresh:
+				first_open = i
 		if _is_secret(a["id"]):
 			items[-1].accessibility_name = Text.t("choose_focus.secret_animal_name")
 		if open and first_open < 0:
@@ -1033,6 +1061,7 @@ func _on_animal_changed(i: int) -> void:
 	var a: Dictionary = Content.animals[i]
 	var open := App.is_unlocked("animal", a["id"])
 	if open:
+		App.see_animal(a["id"])
 		_draft.animal_id = a["id"]
 		_draft.colours = Content.animal_default_colours(a["id"])
 	for j in _animals.items.size():
@@ -1126,6 +1155,31 @@ func _style_top(on_form: bool) -> void:
 		_new.icon = Icons.texture("paw_add", 22, Color.WHITE, 2.4)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		(_new.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(0)
+
+
+## The add pet button's red dot: there are animals you've unlocked and not
+## yet looked at (App.new_animals()). It goes while you're adopting.
+func _refresh_new_badge() -> void:
+	if not is_instance_valid(_new):
+		return
+	var news := not _adopting and not App.new_animals().is_empty()
+	UI.set_badge(_new, news)
+	_new.accessibility_name = Text.t("choose_focus.adopt") if _adopting \
+		else Text.t("choose_focus.new_pet_badge" if news else "choose_focus.new_pet")
+
+
+## "New", in a little red pill over a newly unlocked animal in the carousel.
+func _new_tag() -> Control:
+	var tag := UI.panel(UI.DANGER, 999, 0)
+	var sb := tag.get_theme_stylebox("panel") as StyleBoxFlat
+	sb.content_margin_left = 9
+	sb.content_margin_right = 9
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	tag.add_child(UI.label(Text.t("choose_focus.new_tag"), 12, UI.ON_COLOUR, false, 800))
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.ignore_mouse(tag)
+	return tag
 
 
 ## The bin that deletes a pet: a round paper button like the others, with a

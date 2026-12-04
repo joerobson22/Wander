@@ -63,7 +63,8 @@ These are optional. Without them the app uses the one-colour icon.
 | `undo` | Undo on a toast, after the word. |
 | `flag` | Deadlines: on a project's badge and on the timetable. |
 | `rotate` | Turn the timetable on its side (phones). |
-| `category_add` | Add a category, beside the timetable while it's on its side. |
+| `category_add` | Add a category, beside the + on the timetable. |
+| `category` | A project's category button on the Projects screen (its timetable band). |
 | `repeat` | An activity that repeats. |
 | `forward` | The arrow to the next period on the Stats chart. |
 | `user_add` | Add a friend, on the leaderboard. |

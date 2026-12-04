@@ -42,6 +42,18 @@ tracks/2/keys = {
 "update": 1,
 "values": [Vector2(52.5, -48.75), Vector2(52.5, -60), Vector2(52.5, -67.5), Vector2(52.5, -56.25)]
 }
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Head:position")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.4, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(37.5, -63.75), Vector2(37.5, -75), Vector2(37.5, -82.5), Vector2(37.5, -71.25)]
+}
 
 [sub_resource type="Animation" id="Animation_idle"]
 resource_name = "idle"
@@ -82,6 +94,18 @@ tracks/2/keys = {
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Vector2(52.5, -48.75), Vector2(52.5, -48.75), Vector2(52.5, -48.75)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Head:position")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 3.5, 3.65),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Vector2(37.5, -63.75), Vector2(37.5, -63.75), Vector2(37.5, -63.75)]
 }
 
 [sub_resource type="Animation" id="Animation_sad"]
@@ -124,6 +148,18 @@ tracks/2/keys = {
 "update": 1,
 "values": [Vector2(52.5, -37.5)]
 }
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Head:position")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(37.5, -56.25)]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]
 _data = {
@@ -148,6 +184,10 @@ position = Vector2(22.5, -60)
 
 [node name="Mouth" type="Marker2D" parent="."]
 position = Vector2(52.5, -48.75)
+
+[node name="Head" type="Marker2D" parent="."]
+position = Vector2(37.5, -63.75)
+metadata/radius = 16.88
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries/ = SubResource("AnimationLibrary_main")

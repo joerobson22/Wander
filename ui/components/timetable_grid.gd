@@ -14,13 +14,13 @@ extends Control
 ## timetable turns on its side (a plain clip only cuts square to the screen).
 ## A category is as tall as its busiest day from today on needs (past days
 ## never count), up to half the room, taking it from quieter categories;
-## past that its band scrolls up and down. Under the bands, "Add category".
+## past that its band scrolls up and down. (Categories are added from the
+## button beside the timetable's +, so the bands have all the height.)
 ## Chips are only made for the days near what's on show, and remade as it
 ## scrolls, so a year of days stays quick.
 
 signal chip_tapped(chip: ActivityChip)
 signal category_tapped(category_id: String)
-signal add_category
 signal deadline_tapped(project_id: String)
 
 const LABEL_W := 34.0
@@ -32,7 +32,6 @@ const WIDE_COLUMN := 104.0
 const BAND_PAD := 6.0
 const BAND_GAP := 4.0
 const WEEK_GAP := 10.0
-const ADD_H := 34.0
 const CELL_PAD := 4.0
 ## Chips are made this many days either side of what's on show.
 const BUFFER := 7
@@ -60,13 +59,6 @@ var _anchor := -1
 var _laying_out := false
 ## The gap between chips (tighter when room is short).
 var _gap := CHIP_GAP
-## False hides "Add category" (on its side, where height is short).
-var show_add := true:
-	set(v):
-		show_add = v
-		if _built:
-			_add.visible = v and _state.timetable.categories.size() < TimetableData.MAX_CATEGORIES
-			_relayout(first_shown())
 ## Per category (in order): its band's ScrollContainer, its body, and how
 ## many rows its fullest day (any day) has.
 var _bands: Array[ScrollContainer] = []
@@ -82,7 +74,6 @@ var _strip: Control
 var _overlay: Control
 var _lane: Control
 var _corner: Control
-var _add: Button
 var _window := Vector2i(1, 0)
 var _chips: Array[ActivityChip] = []
 var _special := {}
@@ -247,28 +238,6 @@ func _build() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	_strip.add_child(_overlay)
 
-	_add = Button.new()
-	_add.text = Text.t("timetable.add_category")
-	_add.icon = Icons.texture("plus", 16, Color.WHITE, 2.6)
-	_add.accessibility_name = _add.text
-	UI.style_button(_add, Color.TRANSPARENT, UI.INK_SOFT, 12)
-	for s in ["normal", "hover", "pressed", "hover_pressed"]:
-		var sb := _add.get_theme_stylebox(s) as StyleBoxFlat
-		sb.set_border_width_all(2)
-		sb.border_color = UI.LINE
-		sb.bg_color = Color(UI.INK, 0.0 if s == "normal" else 0.05)
-	# Flat: a raised edge would hang past the card's bottom.
-	UI.flat_button(_add)
-	for s in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var sb := _add.get_theme_stylebox(s) as StyleBoxFlat
-		if sb != null:
-			sb.content_margin_top = 4
-			sb.content_margin_bottom = 4
-	_add.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_add.add_theme_font_size_override("font_size", 14)
-	_add.visible = show_add and cats.size() < TimetableData.MAX_CATEGORIES
-	_add.pressed.connect(func(): add_category.emit())
-	add_child(_add)
 	resized.connect(func(): _relayout(first_shown()))
 
 
@@ -289,8 +258,7 @@ func _lay_out(keep: int) -> void:
 	if not _built or size.x <= 0.0 or size.y <= 0.0:
 		_pending = keep
 		return
-	var add_h := ADD_H + 6.0 if _add.visible else 0.0
-	var grid_h := size.y - add_h
+	var grid_h := size.y
 	var view_w := size.x - LABEL_W - 4.0
 	# Room for a half gap before the first day and a week's gap within.
 	_col = maxf(40.0, (view_w - WEEK_GAP * 1.5) / maxf(visible_days, 1.0))
@@ -343,8 +311,6 @@ func _lay_out(keep: int) -> void:
 		_tabs[i].position = Vector2(0, y)
 		_tabs[i].size = Vector2(LABEL_W, h)
 		y += h + BAND_GAP
-	_add.position = Vector2(0, grid_h + 6.0)
-	_add.size = Vector2(size.x, ADD_H)
 	_window = Vector2i(1, 0)
 	show_day(keep)
 	_on_scrolled()
@@ -569,14 +535,13 @@ func _run_parts(run: Dictionary) -> Array[Vector2]:
 
 
 ## What scrolls shows only through this: the card's inside, its corners
-## on the right rounded to match (the bottom one too when nothing's under).
+## on the right rounded to match.
 func _draw_mask() -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color.WHITE
 	sb.anti_aliasing = true
 	sb.corner_radius_top_right = int(corner_radius)
-	if not _add.visible:
-		sb.corner_radius_bottom_right = int(corner_radius)
+	sb.corner_radius_bottom_right = int(corner_radius)
 	_scroll.draw_style_box(sb, Rect2(Vector2.ZERO, _scroll.size))
 
 

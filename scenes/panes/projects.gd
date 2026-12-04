@@ -1,24 +1,28 @@
 extends Pane
-## Projects, to the right of the focus screen. The menu in the top right
-## shows ongoing projects, completed ones or all of them, and everything
-## follows it: three headline rings up top (how many there are, or for all
-## of them the share done; the focus time they took; the biggest by focus
-## time), then each project in a list of its own that scrolls, in the order
-## picked from "Sort by".
-## Each project shows just its header (status, name, focus time) until
-## tapped, when it opens out downwards; tap its header to fold it again.
-## Swipe a project from right to left to complete it (it flashes green
-## under confetti, then fades), or a completed one to put it back to
-## ongoing; from left to right to delete it (with a few seconds to undo).
-## Once it has faded the list closes up; showing them all, it comes back
-## where it now belongs, fading in as it rises into place. Tap the circled "?" in a completed
-## project's top right to give it a grade (GCSE, A-Level or university); its
-## badge then shows there instead, and tapping that changes it.
+## Projects, to the right of the focus screen. Its title row has a green +
+## in the top right to start a new project (the same popup as choosing a
+## focus). Under three headline rings (how many there are, or for all of
+## them the share done; the focus time they took; the biggest by focus
+## time), "Filter by" (ongoing, completed or all) and "Sort by" sit side by
+## side, and everything follows them: each project in a list of its own
+## that scrolls, in the order picked.
+## Each project shows just its header (status, name, focus time, and its
+## category and deadline, or a completed one's grade) until tapped, when it
+## opens out downwards; tap its header to fold it again. Every header puts
+## the name and time in the same place. Opened out, its bottom has a red
+## bin to delete it (with a few seconds to undo) and a green Complete (it
+## flashes green under confetti, then fades), or a grey Reopen for one
+## that's done. Once it has faded the list closes up; showing them all, it
+## comes back where it now belongs, fading in as it rises into place. (You
+## swipe this screen to move between screens, so projects aren't swiped.)
+## Tap the circled "?" in a completed project's top right to give it a
+## grade (GCSE, A-Level or university); its badge then shows there instead,
+## and tapping that changes it.
 
 static func sorts() -> Array:
 	return [
-		["gifts", Text.t("sort.most_gifts")], ["biggest", Text.t("sort.biggest")], ["longest", Text.t("sort.longest")],
-		["grade", Text.t("sort.grade")], ["pet", Text.t("sort.top_pet")], ["name", Text.t("sort.a_to_z")],
+		["last_focus", Text.t("sort.last_focus")], ["created", Text.t("sort.date_created")], ["focus", Text.t("sort.focus_time")],
+		["gifts", Text.t("sort.most_gifts")], ["grade", Text.t("sort.grade")], ["name", Text.t("sort.a_to_z")],
 	]
 
 
@@ -44,13 +48,34 @@ func build() -> void:
 	_list = null
 	var col := frame(720)
 	var head := title_row(Text.t("projects.title"))
-	var filter := Dropdown.new(filters(), _filter(), false, "", false)
-	filter.accessibility_name = Text.t("projects.show")
-	filter.chosen.connect(func(option, _r):
-		App.set_setting(FILTER_KEY, option))
-	head.add_child(filter)
+	var add := UI.round_button("plus", Text.t("projects.new_project"), _new_project, UI.ACCENT, UI.ON_ACCENT, 44)
+	head.add_child(add)
 	col.add_child(head)
 	var listed := shown_projects()
+	var stats: Control = null
+	if not listed.is_empty():
+		stats = _stats(listed)
+		col.add_child(stats)
+
+	# "Filter by" and "Sort by", side by side on the left, each named in
+	# small muted words above it.
+	var list_head := UI.hbox(12)
+	var filter := Dropdown.new(filters(), _filter(), false, "", false)
+	filter.accessibility_name = Text.t("projects.filter_by")
+	filter.chosen.connect(func(option, _r):
+		App.set_setting(FILTER_KEY, option))
+	list_head.add_child(_named(Text.t("projects.filter_by"), filter))
+	var sort := Dropdown.for_setting(sorts(), SORT_KEY, sort_by(), true)
+	sort.prefix = ""
+	sort.select(sort_by())
+	sort.accessibility_name = Text.t("common.sort_by")
+	sort.chosen.connect(func(_by, _reversed):
+		_fill_list()
+		if scroll:
+			scroll.scroll_vertical = 0)
+	list_head.add_child(_named(Text.t("common.sort_by"), sort))
+	col.add_child(list_head)
+
 	if listed.is_empty():
 		var empty := UI.card(UI.SURFACE, 24)
 		var v := UI.vbox(6)
@@ -59,52 +84,6 @@ func build() -> void:
 		empty.add_child(v)
 		col.add_child(empty)
 		return
-	var stats := _stats(listed)
-	col.add_child(stats)
-
-	# "Your projects | Swipe to complete / delete", the how-to smaller.
-	var list_head := UI.hbox(8)
-	var words := UI.hbox(8)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.clip_contents = true
-	var cap := UI.label(Text.t("projects.your_projects"), 16, UI.INK, false, 800)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_child(cap)
-	var bar := UI.label("|", 15, UI.LINE, false, 600)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_child(bar)
-	var hint := Text.t({"ongoing": "projects.hint_ongoing", "completed": "projects.hint_completed", "all": "projects.hint_all"}[_filter()])
-	# (Trimmed, so it never makes the row wider than the screen; it moves
-	# under the title rather than show cut short, below.)
-	var how := UI.trimmed(hint, 12, UI.INK_FAINT, false, 700)
-	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_child(how)
-	# Too narrow for the hint after the title (a phone, beside the sort
-	# menu): it takes a line of its own under it rather than being cut off.
-	var lines := UI.vbox(0)
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lines.add_child(words)
-	var below := UI.label(hint, 12, UI.INK_FAINT, false, 700)
-	below.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	below.visible = false
-	lines.add_child(below)
-	words.resized.connect(func():
-		var need := cap.get_combined_minimum_size().x + bar.get_combined_minimum_size().x \
-			+ how.get_theme_font("font").get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, how.get_theme_font_size("font_size")).x + 18.0
-		var inline := words.size.x >= need
-		if bar.visible != inline:
-			bar.visible = inline
-			how.visible = inline
-			below.visible = not inline, CONNECT_DEFERRED)
-	list_head.add_child(lines)
-	var sort := Dropdown.for_setting(sorts(), SORT_KEY, sorts()[0][0], true)
-	sort.chosen.connect(func(_by, _reversed):
-		_fill_list()
-		scroll.scroll_vertical = 0)
-	list_head.add_child(sort)
-	col.add_child(list_head)
 
 	_list = UI.vbox(14)
 	var inner := UI.vbox(14)
@@ -115,6 +94,45 @@ func build() -> void:
 	col.add_child(holder)
 	_fill_list()
 	_make_room(holder, stats, list_head, inner)
+
+
+## A menu with its name in small muted words above it.
+static func _named(caption: String, menu: Control) -> Control:
+	var v := UI.vbox(4)
+	v.size_flags_vertical = Control.SIZE_SHRINK_END
+	var l := UI.label(caption, 12, UI.INK_FAINT, false, 700)
+	v.add_child(l)
+	v.add_child(menu)
+	return v
+
+
+## The saved sort, or Last focus (also for an order this screen no longer has).
+static func sort_by() -> String:
+	var by := str(App.state.settings.get(SORT_KEY, ""))
+	for o in sorts():
+		if o[0] == by:
+			return by
+	return sorts()[0][0]
+
+
+## The + in the top right: the new project popup (the one choosing a focus
+## uses). The new project opens out in the list, rising into place; when
+## the list shows only completed ones, it switches to ongoing to show it.
+func _new_project() -> void:
+	var m := Modal.open(420)
+	ChooseFocus.fill_new_project(m, func(p: ProjectData):
+		_open[p.id] = true
+		if _filter() == "completed":
+			App.set_setting(FILTER_KEY, "ongoing")
+		else:
+			rebuild()
+		if _list == null:
+			return
+		for r in _list.get_children():
+			if r.get_meta("project_id", "") == p.id:
+				(r as SwipeRow).arrive()
+				if scroll:
+					scroll.ensure_control_visible(r))
 
 
 func _filter() -> String:
@@ -142,7 +160,7 @@ func _on_state_changed() -> void:
 
 
 ## On a screen too short for the stats and a whole project under them, the
-## stats and the list's heading (the swipe hint and Sort by) go to the top
+## stats and the list's heading (Filter by and Sort by) go to the top
 ## of the list, in that order, and scroll away with it, so there's always
 ## room for the list itself.
 func _make_room(holder: Control, stats: Control, list_head: Control, inner: VBoxContainer) -> void:
@@ -201,17 +219,12 @@ func _on_shown() -> void:
 		(c as StatPanel).sweep()
 
 
-## Seconds from a project's start to its finish, or to now while it's going.
-static func span(p: ProjectData) -> int:
-	return maxi(0, (p.completed_unix if p.is_complete() else App.now()) - p.created_unix)
-
-
 ## Refills the list in the saved order, without rebuilding the rest.
 func _fill_list() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
-	var by := str(App.state.settings.get(SORT_KEY, sorts()[0][0]))
+	var by := sort_by()
 	var reversed := bool(App.state.settings.get(SORT_KEY + "_reversed", false))
 	for p in sort_projects(shown_projects(), by, reversed):
 		var panel := ProjectPanel.new(p, true, false, Callable(), true, _open.has(p.id))
@@ -222,8 +235,9 @@ func _fill_list() -> void:
 			else:
 				_open.erase(p.id))
 		var row := ProjectSwipes.row(panel, p)
+		row.swipeable = false
 		row.set_meta("project_id", p.id)
-		row.swiped.connect(_on_swiped.bind(row, p.id))
+		panel.acted.connect(_on_swiped.bind(row, p.id))
 		_list.add_child(row)
 
 
@@ -243,30 +257,27 @@ func _on_swiped(direction: int, row: SwipeRow, id: String) -> void:
 				r.arrive()
 
 
-## Most gifts, biggest (focus time) and longest (start to finish) put the
-## most first; grade puts the best first (Content.grade_rank) with ungraded
-## last; top pet goes by the name of the pet that walked most for it, with
-## those not walked yet last; A–Z is by name. Ties go newest first.
-## `reversed` flips the whole order.
+## Last focus puts the project walked for most recently first (those not
+## walked yet last); date created the newest; focus time and most gifts the
+## most; grade the best (Content.grade_rank) with ungraded last; A–Z is by
+## name. Ties go newest first. `reversed` flips the whole order.
 static func sort_projects(projects: Array, by: String, reversed: bool) -> Array:
 	var key := func(p: ProjectData) -> Array:
 		var first: Array
 		match by:
+			"last_focus":
+				first = [-p.last_walked_unix]
+			"created":
+				first = [-p.created_unix]
+			"focus":
+				first = [-App.state.project_seconds(p.id)]
 			"gifts":
 				var n := 0
 				for count in App.state.project_gifts(p.id).values():
 					n += int(count)
 				first = [-n]
-			"biggest":
-				first = [-App.state.project_seconds(p.id)]
-			"longest":
-				first = [-span(p)]
 			"grade":
 				first = Content.grade_rank(p.grade if p.is_complete() else "")
-			"pet":
-				var top := Stats.ranked(p.pets)
-				var pet := App.state.pet(top[0][0]) if not top.is_empty() else null
-				first = [0, pet.name.to_lower()] if pet else [1, ""]
 			_:
 				first = [p.name.to_lower()]
 		return first + [-maxi(p.completed_unix, p.created_unix), p.name.to_lower()]

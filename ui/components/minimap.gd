@@ -29,6 +29,9 @@ const BACK_ALPHA := 0.2
 
 ## True: grows under the pointer (computers). False: grows when tapped.
 var hover_grow := true
+## The app's map (the one main.gd docks), for screens that put a button
+## beside it (the timetable's turn button).
+static var main_map: Minimap
 ## Vector2i -> name, for the icons: the screens you can go to. With only
 ## the middle column (no screens to the sides yet) it's one tile wide.
 var cells: Dictionary = {}:

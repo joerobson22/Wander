@@ -38,6 +38,8 @@ var _changes := 0
 ## The animals and places unlocked as of the last change, and for which
 ## save, so a change that unlocks more can tell (see take_unlocks()).
 var _known_unlocks := {}
+## Settings key: the animals the adopt carousel has shown (new_animals()).
+const SEEN_ANIMALS := "seen_animals"
 var _known_for := 0
 ## Unlocked since, waiting to be announced: [{type, id}].
 var _new_unlocks: Array = []
@@ -470,6 +472,18 @@ func update_category(c: CategoryData) -> void:
 	_changed()
 
 
+## Puts project `project_id` in category `category_id` (its activities land
+## there by default), taking it out of any other; "" takes it out of all.
+func set_project_category(project_id: String, category_id: String) -> void:
+	for c in state.timetable.categories:
+		var kept: Array[String] = []
+		kept.assign(c.projects.filter(func(id): return id != project_id))
+		if c.id == category_id:
+			kept.append(project_id)
+		c.projects = kept
+	_changed()
+
+
 ## A project belongs to one category at most: `c` takes its projects from
 ## any other.
 func _claim_projects(c: CategoryData) -> void:
@@ -603,6 +617,49 @@ func xp() -> int:
 
 func level() -> int:
 	return Levels.level_for(xp(), Content.levels)
+
+
+## Animals unlocked but not yet looked at in the adopt carousel (the add pet
+## button's badge, and "New" over each in the carousel), in the order the
+## carousel shows them. The first time it's asked (a new account, or an
+## older save) whatever is unlocked already counts as seen.
+func new_animals() -> Array[String]:
+	var out: Array[String] = []
+	var seen = state.settings.get(SEEN_ANIMALS)
+	if not seen is Array:
+		var now_open: Array[String] = []
+		for a in Content.animals:
+			if is_unlocked("animal", a["id"]):
+				now_open.append(str(a["id"]))
+		state.settings[SEEN_ANIMALS] = now_open
+		save()
+		return out
+	for a in Content.animals:
+		if is_unlocked("animal", a["id"]) and not str(a["id"]) in seen:
+			out.append(str(a["id"]))
+	return out
+
+
+## Notes that the adopt carousel has shown animal `id` (its "New" goes).
+## Saved quietly: nothing else on screen changes.
+func see_animal(id: String) -> void:
+	new_animals()
+	var seen: Array = state.settings[SEEN_ANIMALS]
+	if not id in seen:
+		seen.append(id)
+		save()
+
+
+## Places unlocked along the way (not from the start) that you haven't
+## walked in yet: each gets a badge on its button until its first walk.
+func new_places() -> Array[String]:
+	var out: Array[String] = []
+	var walked: Dictionary = facts()["place_seconds"]
+	for b in Content.biomes:
+		var id := str(b["id"])
+		if not Content.unlock_rule("place", id).is_empty() and is_unlocked("place", id) and int(walked.get(id, 0)) <= 0:
+			out.append(id)
+	return out
 
 
 ## Whether an animal or place ("animal" / "place") is unlocked yet.

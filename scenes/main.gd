@@ -167,6 +167,7 @@ func _ready() -> void:
 		add_child(arrow)
 		_arrows[dir] = arrow
 	_minimap = Minimap.new()
+	Minimap.main_map = _minimap
 	_minimap.hover_grow = not App.phone_layout()
 	_minimap.cells = _names.duplicate()
 	_minimap.picked.connect(_go_cell)

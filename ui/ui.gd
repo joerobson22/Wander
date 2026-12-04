@@ -464,6 +464,38 @@ static func trimmed(text: String, size: int = 15, colour: Color = INK, display: 
 	return l
 
 
+## A notification dot for a button's top right corner (something new to
+## see there): red, ringed in the paper colour so it stands off the button.
+## `across` is its diameter; it ignores the pointer.
+static func badge_dot(across: float = 14.0) -> Control:
+	var dot := Control.new()
+	dot.name = "Badge"
+	dot.custom_minimum_size = Vector2(across, across)
+	dot.size = dot.custom_minimum_size
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.draw.connect(func():
+		var c := dot.size * 0.5
+		dot.draw_circle(c, across * 0.5, SURFACE, true, -1.0, true)
+		dot.draw_circle(c, across * 0.5 - 2.0, DANGER, true, -1.0, true))
+	return dot
+
+
+## Puts a badge_dot() on `button`'s top right corner, or takes it off.
+static func set_badge(button: Control, on: bool, across: float = 14.0) -> void:
+	var dot := button.get_node_or_null("Badge") as Control
+	if on and dot == null:
+		dot = badge_dot(across)
+		button.add_child(dot)
+	if dot:
+		dot.visible = on
+		var place := func():
+			dot.position = Vector2(button.size.x - across * 0.85, -across * 0.15)
+		place.call()
+		if not dot.has_meta("follows"):
+			dot.set_meta("follows", true)
+			button.resized.connect(place)
+
+
 ## A pane's title, with its icon from the app map to the left, drawn as a
 ## green outline. Returns the row so panes can put something on the right
 ## (like the settings gear).
