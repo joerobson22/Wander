@@ -506,16 +506,30 @@ func _run() -> void:
 	# tap on its header folds it again.
 	var first_fold: Control = ongoing_panels[0]._fold
 	check(first_fold.open == 0.0 and ongoing_panels[0].size.y < 90.0, "projects start folded to their header (%.0f tall)" % ongoing_panels[0].size.y)
+	# On a small window (CI's is 360 square) the list may start low enough
+	# that the first panel's header is off the bottom: scroll it on show.
+	var panels_scroll: ScrollContainer = projects_pane.scroll
+	if panels_scroll:
+		panels_scroll.ensure_control_visible(ongoing_panels[0])
+		await _wait(5)
 	var head_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(70, 26)
 	await _drag(head_at, head_at, 1)
 	await _wait(5)
 	check(first_fold.open > 0.0 and first_fold.open < 1.0, "it opens out smoothly (%.2f)" % first_fold.open)
 	await _wait(30)
 	check(first_fold.open == 1.0 and ongoing_panels[0].size.y > 200.0, "a tap opens it out (%.0f tall)" % ongoing_panels[0].size.y)
-	var inside_at: Vector2 = ongoing_panels[0].get_global_rect().position + Vector2(ongoing_panels[0].size.x * 0.5, ongoing_panels[0].size.y - 30.0)
+	# Lower down, but still on the screen and in the list (scrolled up to
+	# the top of the list first, for a small window).
+	if panels_scroll:
+		panels_scroll.scroll_vertical += int(ongoing_panels[0].get_global_rect().position.y - panels_scroll.get_global_rect().position.y)
+		await _wait(5)
+	var first_rect: Rect2 = ongoing_panels[0].get_global_rect()
+	var list_bottom: float = panels_scroll.get_global_rect().end.y if panels_scroll else main.size.y
+	var inside_at := Vector2(first_rect.get_center().x, minf(first_rect.end.y - 30.0, minf(list_bottom, main.size.y) - 12.0))
 	await _drag(inside_at, inside_at, 1)
 	await _wait(30)
 	check(first_fold.open == 1.0, "a tap lower down leaves it open")
+	head_at = ongoing_panels[0].get_global_rect().position + Vector2(70, 26)
 	await _drag(head_at, head_at, 1)
 	await _wait(30)
 	check(first_fold.open == 0.0, "a tap on its header folds it again")
@@ -1624,7 +1638,8 @@ func _run() -> void:
 		check(hilltop.position.x + hilltop.size.x >= main.size.x and hilltop.position.x <= 0.0, "with no edge showing")
 		app.go("focus")
 		await _wait(50)
-		app.go("stats")
+		# Projects is the screen below (stats moved to the right).
+		app.go("projects")
 		await _wait(50)
 		check(hilltop.position.y < 0.0 or hilltop.position.y + hilltop.size.y < main.size.y, "looking down lifts the layers")
 		check(backdrop._skirts[4].visible and hilltop.position.y + hilltop.size.y + backdrop._skirts[4].size.y >= main.size.y, "and ground fills in below them")
