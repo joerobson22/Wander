@@ -29,6 +29,8 @@ var _pad_left := 14
 var _field := false
 var _menu: Control
 var _flipping := false
+## The caption over it, if captioned() gave it one.
+var _caption: Label
 
 
 func _init(options: Array, selected: String, is_reversed: bool = false, label_prefix: String = "", can_reverse: bool = true) -> void:
@@ -96,6 +98,32 @@ static func for_setting(options: Array, key: String, fallback: String, quiet: bo
 		else:
 			App.set_setting(key + "_reversed", is_reversed))
 	return d
+
+
+## `menu` (a Dropdown or any control) under a small caption naming it, like
+## "Sort by" over "Last focus", so the pill shows just the choice. A
+## Dropdown's own "Sort by:" goes, as the caption says it. `light` is for
+## over the scenery: light words with a soft shadow, so they read on any
+## picture.
+static func captioned(caption: String, menu: Control, light: bool = false) -> VBoxContainer:
+	var d := menu as Dropdown
+	if d and d.prefix != "":
+		d.prefix = ""
+		d._refresh()
+	var v := UI.vbox(4)
+	v.size_flags_vertical = Control.SIZE_SHRINK_END
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UI.label(caption, 12, UI.ON_DARK if light else UI.INK_FAINT, false, 700)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if light:
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.32))
+		l.add_theme_constant_override("shadow_offset_y", 2)
+		l.add_theme_constant_override("shadow_outline_size", 6)
+	v.add_child(l)
+	v.add_child(menu)
+	if d:
+		d._caption = l
+	return v
 
 
 func _label(id: String) -> String:
@@ -223,10 +251,14 @@ func _open() -> void:
 		# A form's field: its menu at least as wide as the field.
 		card.custom_minimum_size.x = at.size.x
 		card.size = card.get_combined_minimum_size()
-	# Under the pill, or above it when asked or there's no room underneath.
+	# Under the pill, or above it when asked or there's no room underneath
+	# (above its caption too, if it has one, so that stays on show).
 	var y := at.end.y + 6.0
 	if opens_up or y + card.size.y > _menu.size.y - 8.0:
-		y = at.position.y - 6.0 - card.size.y
+		var top := at.position.y
+		if _caption and is_instance_valid(_caption):
+			top = minf(top, (host.get_global_transform().affine_inverse() * _caption.get_global_transform()).origin.y)
+		y = top - 6.0 - card.size.y
 	# Always on the screen, even if the pill itself is partly off it.
 	y = clampf(y, 8.0, maxf(8.0, _menu.size.y - card.size.y - 8.0))
 	card.position = Vector2(clampf(at.end.x - card.size.x, 8.0, _menu.size.x - card.size.x - 8.0), y)

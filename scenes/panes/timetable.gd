@@ -41,6 +41,9 @@ var _t := 0.0
 var _day_seen := 0
 ## Where the grid was scrolled to, kept while the app runs.
 var _first_shown := -1
+## Activities just ticked off in their popup ({key: how full the bar was}),
+## waiting for their chips to play it.
+var _completing: Dictionary = {}
 
 
 func _ready() -> void:
@@ -99,6 +102,7 @@ func build() -> void:
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.add_child(_grid)
 	_grid.chip_tapped.connect(_on_chip)
+	_grid.chips_made.connect(_play_completes)
 	_grid.category_tapped.connect(func(id: String): TimetableForms.edit_category(App.state.timetable.category(id)))
 	_grid.deadline_tapped.connect(DeadlineButton.edit)
 	_place(_t)
@@ -257,7 +261,31 @@ func _new_activity(day: int = -1) -> void:
 
 
 func _on_chip(chip: ActivityChip) -> void:
-	TimetableForms.edit_activity(chip.activity, chip.day, _start_walk)
+	TimetableForms.edit_activity(chip.activity, chip.day, _start_walk, _complete)
+
+
+## Done in an activity's popup: ticks off just that day, then (once the
+## grid has remade its chips) its chip plays going green.
+func _complete(a: ActivityData, day: int) -> void:
+	var from := float(Timetable.progress(App.state, a, day)["fraction"])
+	_completing[TimetableData.key(a.id, day)] = from
+	# Seen full now, so the next visit doesn't play it again.
+	App.note_seen(a.id, day, 1.0)
+	App.set_activity_done(a.id, day, true)
+	_play_completes()
+
+
+## Plays each chip just ticked off, once, as soon as it's made (before
+## it's drawn green). It's on show: its popup opened from it, and the grid
+## keeps its place when it rebuilds.
+func _play_completes() -> void:
+	if _completing.is_empty() or not is_instance_valid(_grid):
+		return
+	for chip in _grid.chips():
+		var key := TimetableData.key(chip.activity.id, chip.day)
+		if _completing.has(key):
+			chip.complete(float(_completing[key]))
+			_completing.erase(key)
 
 
 ## Start walk from an activity's popup: the choose focus screen grows from
@@ -273,7 +301,7 @@ func _start_walk(a: ActivityData, day: int, from: Vector2) -> void:
 func _open_chip_again(again: Dictionary) -> void:
 	var a := App.state.timetable.activity(str(again["id"]))
 	if a and a.occurs_on(int(again["day"])):
-		TimetableForms.edit_activity(a, int(again["day"]), _start_walk)
+		TimetableForms.edit_activity(a, int(again["day"]), _start_walk, _complete)
 
 
 ## Each visit: bars fill from where you last saw them, one after another,
