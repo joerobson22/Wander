@@ -29,6 +29,9 @@ const PODIUMS_SIDE_BY_SIDE := 480.0
 ## How long the body takes to open out or fold away.
 const FOLD_TIME := 0.3
 
+## Narrower than this, the Projects screen's headers use the phone's sizes.
+const SMALL_WIDTH := 600.0
+
 var project_id := ""
 var _header: Control
 var _fold: Fold
@@ -43,7 +46,7 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	if not flat:
 		UI.with_shadow(sb, 0.8)
 	# Phones' Projects screen is narrow: a slimmer edge leaves the name room.
-	sb.set_content_margin_all(12 if folds and App.phone_layout() else 16)
+	sb.set_content_margin_all(12 if folds and small() else 16)
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -58,7 +61,8 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	# ongoing and completed ones line up the same height.
 	if gradeable:
 		top.custom_minimum_size.y = _GradeButton.SIZE
-	var phone := App.phone_layout()
+	# A narrow window gets the phone's smaller header, so the corner fits.
+	var phone := small()
 	top.add_child(_status_badge(p.is_complete(), 26 if folds and phone else 30))
 	var title := UI.trimmed(p.name, 17 if folds and phone else 21, UI.INK, true, 600)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -237,9 +241,15 @@ static func name_width(font_size: int) -> float:
 ## The Projects screen's corner (category and deadline, or the grade): as
 ## wide on every panel, so names and times line up whatever's in it.
 static func corner_width() -> float:
-	if App.phone_layout():
+	if small():
 		return CategoryButton.PHONE_SIZE + 8.0 + DeadlineButton.COMPACT_WIDTH
 	return CategoryButton.SIZE + 8.0 + DeadlineButton.wide_width()
+
+
+## Whether the Projects screen's headers use the phone's smaller sizes: on
+## a phone, or a window too narrow for the full-size corner.
+static func small() -> bool:
+	return App.phone_layout() or (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x < SMALL_WIDTH
 
 
 ## Whether the body is showing (or on its way out).
