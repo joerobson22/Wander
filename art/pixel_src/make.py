@@ -54,20 +54,42 @@ def animals(pxl: str) -> None:
             continue
         folder = os.path.join(ROOT, a["sprite_dir"].replace("res://", ""))
         os.makedirs(folder, exist_ok=True)
-        shutil.copy(os.path.join(out, "anims", a["id"] + ".png"), os.path.join(folder, "frames.png"))
-        # The outline adds a pixel all round; the origin is where the feet meet the ground.
-        ox, oy = m["ax"] + 1, m["h"] + 1
+        left, top = _crop_strip(os.path.join(out, "anims", a["id"] + ".png"), os.path.join(folder, "frames.png"),
+                                m.get("frames", FRAMES), a["id"])
+        # The outline adds a pixel all round, the margin more; the origin is
+        # where the feet meet the ground, in the cropped frame's pixels.
+        ox, oy = m["ax"] + 1 + m["margin"] - left, m["h"] + 1 + m["margin"] - top
         k = PIXEL / float(a.get("size", 1.0))
 
         def at(p, f, drop=0):
             # (A tongue frame, 7 on, moves as the walk frame it repeats.)
             step = m["move"][f if f < FRAMES else f - FRAMES]
-            return ((p[0] + 1 - ox) * k, (p[1] + 1 + step + drop - oy) * k)
+            return ((p[0] - m["ax"]) * k, (p[1] + step + drop - m["h"]) * k)
 
         res_path = a["sprite_dir"] + "frames.png"
         with open(os.path.join(folder, "animal.tscn"), "w") as fh:
             fh.write(scene(res_path, ox, oy, k, m, at))
     print("animals:", len(marks))
+
+
+def _crop_strip(src: str, dest: str, frames: int, name: str) -> tuple:
+    """Crops every frame of a strip to the box all of them together drew in
+    (the same box for each, so the frames stay in step). Returns that box's
+    left and top. Stops if a frame reaches the edge of its canvas: part of
+    it is cut off, so animals.px.js needs a bigger MARGIN."""
+    from PIL import Image
+    im = Image.open(src).convert("RGBA")
+    w, h = im.width // frames, im.height
+    boxes = [b for b in (im.crop((f * w, 0, (f + 1) * w, h)).getbbox() for f in range(frames)) if b]
+    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    right, bottom = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    if left == 0 or top == 0 or right == w or bottom == h:
+        raise SystemExit(f"{name}: a frame reaches the edge of its canvas, so it's cut off; raise MARGIN in animals.px.js")
+    out = Image.new("RGBA", ((right - left) * frames, bottom - top))
+    for f in range(frames):
+        out.paste(im.crop((f * w + left, top, f * w + right, bottom)), (f * (right - left), 0))
+    out.save(dest, optimize=True)
+    return left, top
 
 
 def _vec(p):

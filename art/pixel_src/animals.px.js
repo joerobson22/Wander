@@ -55,12 +55,20 @@ function eye(c, x, y, f, size = 1) {
 // how far through the flick that frame is, or -1 with the tongue in.
 const TONGUE_FRAMES = 4
 
+// A plan's size fits the animal standing still, but a hop, a bob, a raised
+// claw or a swishing tail can reach past it. So each frame is drawn with
+// this much room all round, and make.py crops the strip to what was drawn
+// (failing if anything still touches an edge, which would mean it's cut off).
+const MARGIN = 12
+
 function animal(id, size, move, draw, opts = {}) {
-  MARKS[id] = { w: size[0], h: size[1], ax: size[2], move: MOVES[move], neck: size[3], mouth: size[4], frames: 7 + (opts.tongue ? TONGUE_FRAMES : 0) }
+  MARKS[id] = { w: size[0], h: size[1], ax: size[2], move: MOVES[move], neck: size[3], mouth: size[4], frames: 7 + (opts.tongue ? TONGUE_FRAMES : 0), margin: MARGIN }
   const k = BIG[id] ?? 1
-  anim(id, { w: Math.ceil(size[0] * k), h: Math.ceil(size[1] * k), frames: MARKS[id].frames, fps: 6, outline: "k" }, (c) => {
+  const w = Math.ceil(size[0] * k) + MARGIN * 2, h = Math.ceil(size[1] * k) + MARGIN * 2
+  anim(id, { w, h, frames: MARKS[id].frames, fps: 6, outline: "k" }, (c) => {
     const flick = c.frame >= 7 ? c.frame - 7 : -1
     const f = flick >= 0 ? flick : c.frame
+    c.ox += MARGIN; c.oy += MARGIN
     draw(k === 1 ? c : scaled(c, k), f, MOVES[move][f], f === SAD ? 2 : 0, size[1] - 1, flick)
   })
 }
