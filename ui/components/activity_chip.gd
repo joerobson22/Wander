@@ -10,7 +10,8 @@ extends Control
 ## One that isn't for a project is plain paper. Names wrap onto a second
 ## line when the chip is tall enough. Tap it to edit it.
 ## fill_to() animates the bar to where it now is (see the timetable's
-## visits), going green with confetti when it gets there.
+## visits), going green with confetti when it gets there; complete() plays
+## the same for one just ticked off by hand.
 
 signal tapped
 
@@ -71,12 +72,31 @@ func fill_to(from: float, delay: float = 0.0) -> Tween:
 	t.tween_interval(maxf(delay, 0.0))
 	t.tween_method(_set_shown, from, to, Motion.time(0.7 + 0.5 * (to - from))).set_ease(Tween.EASE_IN_OUT)
 	if was_done and from < 0.999:
-		t.tween_callback(func():
-			Audio.play("project_complete")
-			Confetti.burst(self, get_global_transform() * Vector2(size.x * 0.5, size.y * 0.5), size.x * 1.6, 26)
-			Motion.pop(self, 0.08))
+		t.tween_callback(_burst)
 		t.tween_method(_set_green, 0.0, 1.0, Motion.time(0.3))
 	return t
+
+
+## Plays it being ticked off by hand (Done in its popup), as reaching a
+## target does but quicker: its bar (if it has one) runs up from `from` to
+## full, then it goes green under a burst of confetti.
+func complete(from: float) -> Tween:
+	_done = true
+	_green = 0.0
+	var t := Motion.tween(self, "fill")
+	if has_bar() and from < 0.999:
+		shown = from
+		t.tween_method(_set_shown, from, 1.0, Motion.time(0.3)).set_ease(Tween.EASE_OUT)
+	queue_redraw()
+	t.tween_callback(_burst)
+	t.tween_method(_set_green, 0.0, 1.0, Motion.time(0.3))
+	return t
+
+
+func _burst() -> void:
+	Audio.play("project_complete")
+	Confetti.burst(self, get_global_transform() * Vector2(size.x * 0.5, size.y * 0.5), size.x * 1.6, 26)
+	Motion.pop(self, 0.08)
 
 
 func _set_shown(v: float) -> void:

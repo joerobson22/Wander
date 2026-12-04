@@ -750,6 +750,7 @@
 		"focused": "{done} focused on this day",
 		"start_walk": "Start walk",
 		"done": "Done",
+		"not_done": "Not done yet",
 		"target_met": "TARGET MET",
 		"scope_title": "Repeating activity",
 		"scope_edit": "Change just this day, or this day and every one after it?",
