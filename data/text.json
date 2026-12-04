@@ -214,6 +214,9 @@
 	"choose_focus": {
 		"new_pet": "New pet",
 		"adopt": "Adopt",
+		"new_pet_badge": "New pet. You've unlocked animals you haven't met yet",
+		"new_tag": "New",
+		"place_new_name": "{place}, new: not walked here yet",
 		"delete_pet": "Delete pet",
 		"delete": "Delete",
 		"delete_title": "Delete {pet}?",
