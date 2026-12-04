@@ -1,7 +1,9 @@
 extends Pane
 ## The timetable, in the corner between projects (to its left) and stats
-## (above it). Its title row has the + to add an activity on the right and,
-## on phones, a switch to turn the timetable on its side: only the timetable
+## (above it). Its title row has the + to add an activity on the right, with
+## "Add category" just before it. On phones a switch on the same row as the
+## app's map, just to its left, turns the timetable on its side (it stays in
+## that spot either way round): only the timetable
 ## turns (the app stays as it is), so its bottom sits along the screen's
 ## right edge and it shows 7 days instead of 4, sliding round and spreading
 ## out as it goes (docs/adr/0002). Popups opened from it turn with it.
@@ -22,14 +24,17 @@ var _turn: Control
 var _grid: TimetableGrid
 var _toggle: Button
 var _add: Button
+var _add_category: Button
 var _head: HBoxContainer
 var _head_fold: Fold
 var _card: PanelContainer
-## On its side: the same two buttons, beside the timetable in the room
-## kept clear for the map (its own left), at the top.
-var _tools: VBoxContainer
-const TOOLS_X := -60.0
-## The buttons beside it are a little smaller, so three fit above the map.
+## On its side: the same two buttons (+ and Add category) on the map's row,
+## left of the turn button, upright on the screen like it (the title row
+## folds away).
+var _tools: HBoxContainer
+## Its gap from the map's left edge.
+const TOGGLE_GAP := 12.0
+## The buttons on the map's row are a little smaller than the title row's.
 const TOOL_SIZE := 40
 ## 0 upright to 1 on its side (animates).
 var _t := 0.0
@@ -63,9 +68,10 @@ func build() -> void:
 	_turn.add_child(col)
 	var head := title_row(Text.t("timetable.title"))
 	_head = head
-	if App.phone_layout():
-		_toggle = _toggle_button()
-		head.add_child(_toggle)
+	var room_for_more := App.state.timetable.categories.size() < TimetableData.MAX_CATEGORIES
+	if room_for_more:
+		_add_category = UI.round_button("category_add", Text.t("timetable.add_category"), func(): TimetableForms.edit_category(null), UI.SURFACE, UI.INK, 44)
+		head.add_child(_add_category)
 	_add = UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, 44)
 	head.add_child(_add)
 	# The title row folds away on its side (the buttons move beside it).
@@ -75,15 +81,15 @@ func build() -> void:
 	_head_fold = Fold.new(head_room, 1.0)
 	col.add_child(_head_fold)
 	if App.phone_layout():
-		_tools = UI.vbox(8)
-		_tools.position = Vector2(TOOLS_X, 0.0)
+		_tools = UI.hbox(int(TOGGLE_GAP))
 		_tools.add_child(UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, TOOL_SIZE))
-		# "Add category" comes here too: under the timetable there's no
-		# room for it on its side.
-		if App.state.timetable.categories.size() < TimetableData.MAX_CATEGORIES:
+		if room_for_more:
 			_tools.add_child(UI.round_button("category_add", Text.t("timetable.add_category"), func(): TimetableForms.edit_category(null), UI.SURFACE, UI.INK, TOOL_SIZE))
-		_tools.add_child(_toggle_button(TOOL_SIZE))
-		_turn.add_child(_tools)
+		add_child(_tools)
+		# The turn button doesn't turn: it waits beside the map either way.
+		_toggle = _toggle_button(TOOL_SIZE)
+		add_child(_toggle)
+		_place_toggle()
 	var card := UI.card(UI.SURFACE, 10, CARD_RADIUS)
 	_card = card
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -93,7 +99,6 @@ func build() -> void:
 	card.add_child(_grid)
 	_grid.chip_tapped.connect(_on_chip)
 	_grid.category_tapped.connect(func(id: String): TimetableForms.edit_category(App.state.timetable.category(id)))
-	_grid.add_category.connect(func(): TimetableForms.edit_category(null))
 	_grid.deadline_tapped.connect(DeadlineButton.edit)
 	_place(_t)
 	_grid.fill(App.state, App.today(), App.now(), App.tz_bias())
@@ -126,7 +131,23 @@ func rebuild() -> void:
 func _on_resized() -> void:
 	if is_instance_valid(_turn):
 		_place(_t)
+	_place_toggle()
 	super()
+
+
+## The turn button sits on the map's row, just left of it, centred on it.
+func _place_toggle() -> void:
+	if not is_instance_valid(_toggle) or Minimap.main_map == null:
+		return
+	var map := Minimap.main_map.rest_rect()
+	if map.size == Vector2.ZERO:
+		_place_toggle.call_deferred()
+		return
+	_toggle.size = Vector2(TOOL_SIZE, TOOL_SIZE)
+	_toggle.position = Vector2(map.position.x - TOGGLE_GAP - TOOL_SIZE, map.get_center().y - TOOL_SIZE * 0.5)
+	if is_instance_valid(_tools):
+		_tools.size = _tools.get_combined_minimum_size()
+		_tools.position = _toggle.position - Vector2(TOGGLE_GAP + _tools.size.x, 0.0)
 
 
 func _sideways() -> bool:
@@ -195,8 +216,8 @@ func _place(t: float) -> void:
 
 
 ## On its side there's little height, so the title row folds away (its
-## buttons fade in beside the timetable instead, with "Add category" from
-## under it) and the card's padding slims down.
+## buttons fade in beside the timetable instead) and the card's padding
+## slims down.
 func _compact(t: float) -> void:
 	if not is_instance_valid(_head_fold):
 		return
@@ -204,9 +225,6 @@ func _compact(t: float) -> void:
 	if is_instance_valid(_tools):
 		_tools.modulate.a = clampf(t * 2.0 - 1.0, 0.0, 1.0)
 		_tools.visible = t > 0.5
-	# "Add category" waits for upright, where there's height for it.
-	if is_instance_valid(_grid) and _grid.show_add != (t < 0.5):
-		_grid.show_add = t < 0.5
 	var sb := _card.get_theme_stylebox("panel") as StyleBoxFlat
 	var pad := roundf(lerpf(10.0, 6.0, t))
 	sb.set_content_margin_all(pad)
