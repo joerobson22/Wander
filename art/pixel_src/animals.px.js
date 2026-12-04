@@ -49,13 +49,29 @@ function eye(c, x, y, f, size = 1) {
   if (size > 1) c.px(x, y, "w")
 }
 
-function animal(id, size, move, draw) {
-  MARKS[id] = { w: size[0], h: size[1], ax: size[2], move: MOVES[move], neck: size[3], mouth: size[4] }
+// With `tongue`, an animal gets 4 more frames (7-10): its walk again with
+// its tongue flicking out, so the walk plays one step cycle without and one
+// with (the game's walk runs 0-3 then 7-10). Its draw gets `tongue` = 0-3,
+// how far through the flick that frame is, or -1 with the tongue in.
+const TONGUE_FRAMES = 4
+
+function animal(id, size, move, draw, opts = {}) {
+  MARKS[id] = { w: size[0], h: size[1], ax: size[2], move: MOVES[move], neck: size[3], mouth: size[4], frames: 7 + (opts.tongue ? TONGUE_FRAMES : 0) }
   const k = BIG[id] ?? 1
-  anim(id, { w: Math.ceil(size[0] * k), h: Math.ceil(size[1] * k), frames: 7, fps: 6, outline: "k" }, (c) => {
-    const f = c.frame
-    draw(k === 1 ? c : scaled(c, k), f, MOVES[move][f], f === SAD ? 2 : 0, size[1] - 1)
+  anim(id, { w: Math.ceil(size[0] * k), h: Math.ceil(size[1] * k), frames: MARKS[id].frames, fps: 6, outline: "k" }, (c) => {
+    const flick = c.frame >= 7 ? c.frame - 7 : -1
+    const f = flick >= 0 ? flick : c.frame
+    draw(k === 1 ? c : scaled(c, k), f, MOVES[move][f], f === SAD ? 2 : 0, size[1] - 1, flick)
   })
+}
+
+/** A forked tongue flicking out from (x, y): `flick` 0-3 reaches 2, 4, 7
+ *  then 4 pixels, forked at its tip once it's out far enough. */
+function tongue(c, x, y, flick) {
+  if (flick < 0) return
+  const len = [2, 4, 7, 4][flick]
+  c.hline(x, y, len, "t")
+  if (len >= 4) { c.px(x + len, y - 1, "t"); c.px(x + len, y + 1, "t") }
 }
 
 // The big animals tower over you: each is drawn this many times bigger than
@@ -85,7 +101,8 @@ function scaled(c, k) {
     ring: (x, y, r, col) => c.ring(mid(x), mid(y), at(r), col),
     ellipse: (x, y, rx, ry, col, ring) => c.ellipse(mid(x), mid(y), at(rx), at(ry), col, ring),
     poly: (pts, col) => c.poly(pts.map(at), col),
-    clip: (region, ...items) => c.clip(region.length === 3 ? [mid(region[0]), mid(region[1]), at(region[2])] : region.map(at), ...items),
+    clip: (region, ...items) => c.clip(typeof region === "function" ? (x, y) => region((x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5)
+      : region.length === 3 ? [mid(region[0]), mid(region[1]), at(region[2])] : region.map(at), ...items),
   }
 }
 
@@ -261,25 +278,53 @@ animal("red_panda", [30, 20, 12, [21, 7], [28, 12]], "walk", (c, f, b, sad, g) =
 
 // ---------------------------------------------------------------- big beasts
 
-animal("bear", [54, 36, 22, [39, 13], [51, 22]], "walk", (c, f, b, sad, g) => quad(c, f, b, sad, g, {
-  body: [22, 18, 17, 9], hips: [9, 33], legW: 5, paw: true, near: "R", far: "r", bodyKey: "G",
-  tail: (c, f, b) => c.ellipse(5, 14 + b, 2, 2, "G"),
-  belly: (c, f, b) => { c.ellipse(28, 23 + b, 8, 3, "B"); c.ellipse(16, 11 + b, 10, 2, "g"); c.ellipse(16, 12 + b, 10, 2, "G") },
-  head: (c, f, b, sad) => {
-    const x = 42 - sad, y = 11 + b + sad * 2
-    c.rect(x - 7, y - 1, 7, 9, "G")
-    c.ellipse(x, y + 2, 6, 6, "G")
-    c.ellipse(x - 3, y - 4, 2, 2, "G"); c.px(x - 3, y - 4, "B")
-    c.ellipse(x + 6, y + 4, 4, 3, "B"); c.rect(x + 9, y + 2, 2, 2, "e")
-    c.hline(x + 6, y + 7, 3, "N")
-    eye(c, x + 1, y, f, 2)
-  },
-}))
+// A big fluffy cartoon bear: a round body with a shoulder hump, shaggy
+// tufts all round its edge, short thick legs, a big round head with round
+// ears, a pale muzzle with a button nose and a little smile.
+animal("bear", [60, 40, 22, [38, 16], [56, 22]], "walk", (c, f, b, sad, g) => {
+  // Pointed tufts of fur standing out along an ellipse's edge.
+  const tufts = (cx, cy, rx, ry, from, to, n, len, key, half = 2) => {
+    for (let i = 0; i <= n; i++) {
+      const a = (from + (to - from) * i / n) * Math.PI / 180
+      const px = cx + Math.cos(a) * rx, py = cy + Math.sin(a) * ry
+      let nx = Math.cos(a) / rx, ny = Math.sin(a) / ry
+      const l = Math.hypot(nx, ny); nx /= l; ny /= l
+      const tl = len + (i % 2) * 0.8
+      c.poly([Math.round(px + ny * half), Math.round(py - nx * half), Math.round(px + nx * tl), Math.round(py + ny * tl),
+        Math.round(px - ny * half), Math.round(py + nx * half)], key)
+    }
+  }
+  const top = 27 + b
+  leg(c, 14, top, g, 7, f, 2, "r", "Q"); leg(c, 37, top, g, 7, f, 0, "r", "Q")
+  // Body, hump and shaggy edge; a few strokes of fur.
+  tufts(24, 21 + b, 19, 11, 150, 330, 16, 1, "G", 2)
+  tufts(24, 21 + b, 18, 11, 40, 140, 7, 1, "G", 2)
+  c.ellipse(24, 21 + b, 20, 11, "G")
+  c.ellipse(33, 16 + b, 10, 7, "G")
+  c.circ(5, 17 + b, 3, "G")
+  for (const [x, y] of [[10, 17], [17, 12], [15, 22], [23, 17], [29, 21]]) c.line(x, y + b, x + 1, y + 2 + b, "g")
+  c.ellipse(30, 27 + b, 8, 3, "B")
+  leg(c, 10, top, g, 7, f, 0, "R", "r"); leg(c, 33, top, g, 7, f, 2, "R", "r")
+  // The head.
+  const x = 46 - sad, y = 13 + b + sad * 2
+  if (!sad) { c.circ(x - 5, y - 7, 3, "G"); c.circ(x - 5, y - 7, 1, "B"); c.circ(x + 3, y - 8, 3, "G"); c.circ(x + 3, y - 8, 1, "B") }
+  else { c.circ(x - 7, y - 4, 3, "G"); c.circ(x - 7, y - 4, 1, "B") }
+  // Cheek fluff, and a soft shadow where the head meets the body.
+  c.ellipse(x - 1, y + 1, 10, 9, "g")
+  tufts(x - 1, y + 1, 9, 8, 90, 200, 6, 1, "g", 2)
+  c.ellipse(x, y, 9, 8, "G")
+  c.ellipse(x + 8, y + 3, 5, 4, "B")
+  c.ellipse(x + 11, y + 1, 2, 1, "e"); c.px(x + 11, y, "w")
+  if (sad) c.hline(x + 7, y + 6, 4, "N"); else { c.px(x + 6, y + 5, "N"); c.hline(x + 7, y + 6, 3, "N"); c.px(x + 10, y + 5, "N") }
+  eye(c, x + 2, y - 2, f, 2)
+})
 
 animal("mammoth", [58, 46, 22, [38, 14], [52, 32]], "walk", (c, f, b, sad, g) => quad(c, f, b, sad, g, {
   body: [22, 23, 18, 12], hips: [8, 32], legW: 6, near: "R", far: "r",
   tail: (c, f, b) => c.line(4, 22 + b, 2, 30 + b, "R", 2),
-  belly: (c, f, b) => { for (let x = 6; x < 40; x += 3) c.line(x, 30 + b, x + 1, 35 + b, "g") },
+  // Shaggy fur, kept inside the body's outline so none of it floats free.
+  belly: (c, f, b) => c.clip((x, y) => ((x - 22) / 18) ** 2 + ((y - 23 - b) / 12) ** 2 <= 0.92,
+    () => { for (let x = 6; x < 40; x += 3) c.line(x, 28 + b, x + 1, 35 + b, "g") }),
   head: (c, f, b, sad) => {
     const x = 40 - sad, y = 14 + b + sad
     c.ellipse(x, y, 8, 9, "G")
@@ -327,8 +372,9 @@ animal("giraffe", [42, 62, 16, [26, 14], [38, 8]], "walk", (c, f, b, sad, g) => 
     c.poly([20, 28 + b, 24, 26 + b, x + 1, y + 6, x - 2, y + 6], "G")
     for (const t of [0.2, 0.45, 0.7]) c.rect(Math.round(22 + (x - 22) * t) - 1, Math.round(27 + (y + 6 - 27) * t) + b * (1 - t), 2, 2, "B")
     c.ellipse(x + 2, y + 3, 4, 3, "G"); c.rect(x + 3, y + 3, 5, 3, "G"); c.px(x + 8, y + 4, "e")
-    c.vline(x - 1, y - 3, 3, "R"); c.vline(x + 1, y - 3, 3, "R"); c.px(x - 1, y - 4, "Q"); c.px(x + 1, y - 4, "Q")
-    c.px(x - 3, y + 1 + sad, "G"); c.px(x - 4, y + 1 + sad, "G")
+    // Ossicones and an ear, each rooted in the head.
+    c.vline(x, y - 3, 4, "R"); c.vline(x + 2, y - 3, 4, "R"); c.rect(x - 1, y - 4, 2, 1, "Q"); c.rect(x + 2, y - 4, 2, 1, "Q")
+    c.line(x - 1, y + 2, x - 4, y + 1 + sad, "G", 1); c.px(x - 3, y + 2 + sad, "G")
     eye(c, x + 2, y + 1, f)
   },
 }))
@@ -495,7 +541,7 @@ animal("tortoise", [32, 16, 14, [22, 9], [30, 11]], "crawl", (c, f, b, sad, g) =
   eye(c, hx + 1, hy - 1, f)
 })
 
-animal("lizard", [30, 8, 14, [22, 3], [29, 6]], "crawl", (c, f, b, sad, g) => {
+animal("lizard", [38, 8, 14, [22, 3], [29, 6]], "crawl", (c, f, b, sad, g, flick) => {
   const wig = f > 3 ? 0 : [0, 1, 0, -1][f]
   for (const [i, x] of [[0, 8], [1, 19]]) { const dx = legDX(f, i ? 2 : 0); c.line(x, g - 3, x + dx - 1, g, "R"); c.line(x + 1, g - 3, x + dx + 2, g, "R") }
   c.line(9, g - 3, 1, g - 2 + wig, "G", 2); c.px(0, g - 1 + wig, "G")
@@ -504,10 +550,10 @@ animal("lizard", [30, 8, 14, [22, 3], [29, 6]], "crawl", (c, f, b, sad, g) => {
   const hx = 22, hy = g - 4 + sad
   c.ellipse(hx + 2, hy, 4, 2, "G"); c.px(hx + 6, hy + 1, "e")
   eye(c, hx + 2, hy - 1, f)
-  if (f === 2) { c.hline(hx + 6, hy + 1, 2, "B") }
-})
+  tongue(c, hx + 7, hy + 1, sad ? -1 : flick)
+}, { tongue: true })
 
-animal("snake", [38, 12, 18, [30, 4], [37, 8]], "crawl", (c, f, b, sad, g) => {
+animal("snake", [46, 12, 18, [30, 4], [37, 8]], "crawl", (c, f, b, sad, g, flick) => {
   const ph = f > 3 ? 0 : f
   for (let x = 1; x < 30; x++) {
     const y = Math.round(g - 2 - Math.sin((x + ph * 2) / 3.5) * 1.5)
@@ -518,9 +564,9 @@ animal("snake", [38, 12, 18, [30, 4], [37, 8]], "crawl", (c, f, b, sad, g) => {
   c.line(28, g - 2, hx - 1, hy + 1, "G", 3)
   c.ellipse(hx + 1, hy, 4, 3, "G"); c.hline(hx - 2, hy + 2, 6, "R")
   c.px(hx + 5, hy + 1, "e")
-  if (f === 1 || f === 3) { c.hline(hx + 5, hy + 2, 2, "s"); c.px(hx + 7, hy + 3, "s") }
+  tongue(c, hx + 6, hy + 1, sad ? -1 : flick)
   eye(c, hx + 1, hy - 1, f)
-})
+}, { tongue: true })
 
 animal("spider", [26, 14, 12, [12, 6], [20, 9]], "crawl", (c, f, b, sad, g) => {
   for (let i = 0; i < 4; i++) {
@@ -711,10 +757,14 @@ animal("t_rex", [56, 54, 24, [36, 20], [54, 20]], "walk", (c, f, b, sad, g) => {
   c.rect(34, 18 + y + sad, 8, 14, "G")
   c.line(38, 29 + y, 42, 32 + y + sad, "R", 2); c.px(43, 32 + y + sad, "R")
   const x = 40 - sad, hy = 13 + y + sad * 3
-  c.poly([x - 3, hy - 4, x + 12, hy - 4, x + 16, hy + 1, x + 16, hy + 8, x + 4, hy + 10, x - 3, hy + 6], "G")
-  c.hline(x + 3, hy + 6, 13, "H")
+  // A T. rex skull: deep and rounded at the back, the top sloping down to a
+  // blunt snout, a brow ridge over the eye and a heavy lower jaw.
+  c.poly([x - 2, hy + 9, x - 4, hy + 5, x - 4, hy + 1, x - 2, hy - 3, x + 1, hy - 5, x + 5, hy - 6, x + 9, hy - 5,
+    x + 13, hy - 3, x + 16, hy - 1, x + 17, hy + 2, x + 17, hy + 5, x + 15, hy + 7, x + 10, hy + 9, x + 4, hy + 10], "G")
+  c.hline(x + 3, hy + 6, 14, "H")
   for (let tx = x + 5; tx <= x + 15; tx += 2) c.px(tx, hy + 5, "w")
-  c.px(x + 14, hy - 1, "e")
+  c.px(x + 15, hy, "e")
+  c.hline(x + 4, hy - 4, 4, "g")
   eye(c, x + 5, hy - 2, f, 2)
 })
 
@@ -776,4 +826,24 @@ for (const [id, k] of Object.entries(BIG)) {
   const m = MARKS[id], at = (n) => Math.round(n * k)
   Object.assign(m, { w: Math.ceil(m.w * k), h: Math.ceil(m.h * k), ax: at(m.ax), move: m.move.map(at), neck: m.neck.map(at), mouth: m.mouth.map(at) })
 }
+// Where a helmet goes (the diver's, in the ocean; the astronaut's, on the
+// Moon): [middle x, top of the head, bottom of the chin], in drawn pixels at
+// the standing pose (big ones at their drawn size). The helmet's glass is a
+// circle from the top of the head down to the chin, so it fits each head
+// exactly, and it follows the head through every frame (a Head marker).
+// Ears count as head; horns, antlers and trunks don't. Fish and whales
+// never wear one.
+const HEADS = {
+  dog1: [29, 4, 13], skeleton_dog: [29, 4, 13], dog2: [30, 3, 13], fox: [25, 1, 10], cat: [22, 2, 11],
+  tiger: [63, 3, 29], leopard: [31, 1, 14], lion: [60, 8, 36], red_panda: [22, 1, 11],
+  bear: [85, 6, 39], mammoth: [80, 8, 46], elephant: [86, 16, 52], rhino: [77, 9, 41], giraffe: [68, 0, 15],
+  reindeer: [36, 12, 24], sheep: [27, 7, 15], pig: [27, 4, 13], rabbit: [17, 3, 13],
+  bird: [13, 5, 11], parakeet: [12, 5, 11], eagle: [16, 9, 15],
+  snail: [19, 4, 11], tortoise: [28, 7, 11], lizard: [25, 1, 5], snake: [34, 0, 6], spider: [18, 3, 10],
+  crab: [13, 1, 13], frog: [15, 2, 11], hyrax: [17, 2, 9], monkey: [22, 7, 15], gorilla: [32, 8, 17],
+  triceratops: [100, 2, 54], stegosaurus: [116, 46, 60], diplodocus: [134, 16, 30], t_rex: [102, 15, 51],
+  pterodactyl: [62, 14, 32], easter_egg: [10, 1, 20], birthday_cake: [12, 2, 22],
+}
+for (const [id, h] of Object.entries(HEADS)) MARKS[id].head = h
+
 console.log("@@MARKS " + JSON.stringify(MARKS))

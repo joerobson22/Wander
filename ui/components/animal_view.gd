@@ -376,6 +376,9 @@ func _process(delta: float) -> void:
 		_fly(delta)
 	if _rig:
 		_animate_rig(delta)
+		# The helmet and the gift in its mouth move with the head each frame.
+		if _overlay and (helmet != "" or held_gift != ""):
+			_overlay.queue_redraw()
 		return
 	if swims():
 		_swim += delta
@@ -530,6 +533,14 @@ func _draw_helmet(canvas: CanvasItem, shape: String) -> void:
 	var s := float(Content.animal(animal_id).get("size", 1.0))
 	var at: Vector2
 	var r: float
+	var head := _rig.find_child("Head", false, false) as Node2D if _rig else null
+	if head and head.has_meta("radius"):
+		# Drawn to fit: from the top of its head down to its chin, following
+		# the head through each frame (hops and flights included).
+		at = _marker("Head", Vector2.ZERO) / s
+		r = float(head.get_meta("radius"))
+		CharacterView.draw_helmet(PixelDraw.new(canvas, PixelDraw.size_for(720.0) / s), at, r, helmet)
+		return
 	if HELMETS.has(shape):
 		at = HELMETS[shape][0] + Vector2(0, -_float())
 		r = HELMETS[shape][1]

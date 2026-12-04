@@ -6,8 +6,9 @@ Needs Node 22.18+ and claude-pxl (https://github.com/crsolver/claude-pxl):
     python3 art/pixel_src/make.py --pxl path/to/claude-pxl [animals] [gifts] [scenery]
 
 - animals.px.js -> art/animals/<animal>/frames.png and a generated animal.tscn
-  (a Sprite2D strip of 7 frames, an AnimationPlayer with walk, idle and sad,
-  and Neck and Mouth markers that follow each frame).
+  (a Sprite2D strip of 7 frames, or 11 for an animal whose tongue flicks,
+  an AnimationPlayer with walk, idle and sad, and Neck, Mouth and Head
+  markers that follow each frame).
 - gifts.px.js   -> art/gifts/<gift>.png (replacing the placeholder .svg).
 - scenery.px.js -> the dive bush (art/walk/bush.png) and the holiday props
   (pumpkins, eggs). The walk's layers themselves are drawn in code on the
@@ -59,7 +60,9 @@ def animals(pxl: str) -> None:
         k = PIXEL / float(a.get("size", 1.0))
 
         def at(p, f, drop=0):
-            return ((p[0] + 1 - ox) * k, (p[1] + 1 + m["move"][f] + drop - oy) * k)
+            # (A tongue frame, 7 on, moves as the walk frame it repeats.)
+            step = m["move"][f if f < FRAMES else f - FRAMES]
+            return ((p[0] + 1 - ox) * k, (p[1] + 1 + step + drop - oy) * k)
 
         res_path = a["sprite_dir"] + "frames.png"
         with open(os.path.join(folder, "animal.tscn"), "w") as fh:
@@ -85,13 +88,25 @@ def _anim(name, length, frames, times, m, at):
     body += _track(0, "Sprite:frame", times, [str(f) for f in frames])
     body += _track(1, "Neck:position", times, [_vec(at(m["neck"], f)) for f in frames])
     body += _track(2, "Mouth:position", times, [_vec(at(m["mouth"], f, 2 if f == SAD else 0)) for f in frames])
+    if "head" in m:
+        body += _track(3, "Head:position", times, [_vec(at(_head_middle(m), f, 1 if f == SAD else 0)) for f in frames])
     return body + "\n"
+
+
+def _head_middle(m):
+    """The middle of the helmet's circle, in drawn pixels."""
+    x, top, chin = m["head"]
+    return (x, (top + chin) / 2.0)
 
 
 def scene(res_path, ox, oy, k, m, at):
     s = '[gd_scene format=3]\n\n'
     s += f'[ext_resource type="Texture2D" path="{res_path}" id="1_frames"]\n\n'
-    s += _anim("walk", 0.8, [0, 1, 2, 3], [0, 0.2, 0.4, 0.6], m, at)
+    if m.get("frames", FRAMES) > FRAMES:
+        # One step cycle with the tongue in, the next with it flicking out.
+        s += _anim("walk", 1.6, [0, 1, 2, 3, 7, 8, 9, 10], [0.2 * i for i in range(8)], m, at)
+    else:
+        s += _anim("walk", 0.8, [0, 1, 2, 3], [0, 0.2, 0.4, 0.6], m, at)
     s += _anim("idle", 4.0, [STAND, BLINK, STAND], [0, 3.5, 3.65], m, at)
     s += _anim("sad", 1.0, [SAD], [0], m, at)
     s += ('[sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]\n_data = {\n'
@@ -100,9 +115,15 @@ def scene(res_path, ox, oy, k, m, at):
     s += '[node name="Rig" type="Node2D"]\n\n'
     s += ('[node name="Sprite" type="Sprite2D" parent="."]\ntexture_filter = 1\n'
           f'scale = Vector2({k:g}, {k:g})\ntexture = ExtResource("1_frames")\ncentered = false\n'
-          f'offset = Vector2({-ox}, {-oy})\nhframes = {FRAMES}\nframe = {STAND}\n\n')
+          f'offset = Vector2({-ox}, {-oy})\nhframes = {m.get("frames", FRAMES)}\nframe = {STAND}\n\n')
     s += f'[node name="Neck" type="Marker2D" parent="."]\nposition = {_vec(at(m["neck"], STAND))}\n\n'
     s += f'[node name="Mouth" type="Marker2D" parent="."]\nposition = {_vec(at(m["mouth"], STAND))}\n\n'
+    if "head" in m:
+        # A helmet's circle: its middle here, its radius (in the rig's units)
+        # reaching from the top of the head to the chin.
+        r = ((m["head"][2] - m["head"][1]) / 2.0 + 0.5) * k
+        s += (f'[node name="Head" type="Marker2D" parent="."]\nposition = {_vec(at(_head_middle(m), STAND))}\n'
+              f'metadata/radius = {round(r, 2)}\n\n')
     s += '[node name="AnimationPlayer" type="AnimationPlayer" parent="."]\nlibraries/ = SubResource("AnimationLibrary_main")\n'
     return s
 

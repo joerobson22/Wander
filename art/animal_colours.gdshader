@@ -4,7 +4,8 @@ shader_type canvas_item;
 // "parts", the green the second and the blue the third. Darker paint stays
 // darker, so shading painted in the same channels still works. Pure greys
 // (equal red, green and blue: black outlines, white eye shines) are drawn
-// exactly as painted.
+// exactly as painted, and so is any pixel painted a hair short of solid
+// (alpha 252 of 255, the "t" key in art/pixel_src/common.px.js: a tongue).
 uniform vec4 colour_r : source_color = vec4(1.0);
 uniform vec4 colour_g : source_color = vec4(1.0);
 uniform vec4 colour_b : source_color = vec4(1.0);
@@ -22,5 +23,6 @@ void fragment() {
 	float total = px.r + px.g + px.b;
 	vec3 mapped = (px.r * colour_r.rgb + px.g * colour_g.rgb + px.b * colour_b.rgb) / max(total, 1.0);
 	float spread = max(px.r, max(px.g, px.b)) - min(px.r, min(px.g, px.b));
-	COLOR = vec4(spread < 0.02 ? px.rgb : mapped, px.a) * tint;
+	bool literal = px.a > 0.975 && px.a < 0.995;
+	COLOR = vec4(spread < 0.02 || literal ? px.rgb : mapped, literal ? 1.0 : px.a) * tint;
 }
