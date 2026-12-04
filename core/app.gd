@@ -470,6 +470,18 @@ func update_category(c: CategoryData) -> void:
 	_changed()
 
 
+## Puts project `project_id` in category `category_id` (its activities land
+## there by default), taking it out of any other; "" takes it out of all.
+func set_project_category(project_id: String, category_id: String) -> void:
+	for c in state.timetable.categories:
+		var kept: Array[String] = []
+		kept.assign(c.projects.filter(func(id): return id != project_id))
+		if c.id == category_id:
+			kept.append(project_id)
+		c.projects = kept
+	_changed()
+
+
 ## A project belongs to one category at most: `c` takes its projects from
 ## any other.
 func _claim_projects(c: CategoryData) -> void:

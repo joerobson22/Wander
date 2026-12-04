@@ -887,6 +887,14 @@ func _new_project(m: Modal) -> void:
 			part.remove_child(c)
 			c.queue_free()
 	m.footer.visible = false
+	fill_new_project(m)
+
+
+## Fills popup `m` with the new project form: a name box and a "Create
+## project" button. Making it picks it for the next walk, says so, closes
+## the popup and calls `made` with the project. The Projects screen's + uses
+## it too, so both start projects the same way.
+static func fill_new_project(m: Modal, made: Callable = Callable()) -> void:
 	m.header.add_child(m.heading_row(Text.t("choose_focus.new_project")))
 	var edit := LineEdit.new()
 	edit.placeholder_text = Text.t("choose_focus.project_placeholder")
@@ -907,6 +915,8 @@ func _new_project(m: Modal) -> void:
 		App.set_setting("last_project", p.id)
 		Toast.show_text(Text.t("choose_focus.project_started", {"project": title}), "check")
 		m.close()
+		if made.is_valid():
+			made.call(p)
 	m.body.add_child(UI.button(Text.t("choose_focus.create_project"), create, "accent"))
 	edit.text_submitted.connect(func(_t): create.call())
 	edit.grab_focus.call_deferred()

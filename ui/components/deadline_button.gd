@@ -10,6 +10,11 @@ extends Button
 ## As tall as the grade corner, so ongoing and completed rows line up.
 const SIZE := 42.0
 const PILL_HEIGHT := 25
+## On the Projects screen it's always this wide (the badge and its date, or
+## just the badge on a phone), so the buttons beside it line up from panel
+## to panel; the empty circle sits at its right.
+const WIDE_WIDTH := 104.0
+const COMPACT_WIDTH := 66.0
 
 var project_id := ""
 var _shade := 0.0
@@ -18,10 +23,15 @@ var _pill_text: Label
 var _when: Label
 var _due := 0
 var _col: VBoxContainer
+var _fixed := 0.0
 
 
-func _init(p: ProjectData) -> void:
+## `compact` leaves the due date out (just the badge); `fixed` keeps it one
+## width (WIDE_WIDTH, or COMPACT_WIDTH when compact).
+func _init(p: ProjectData, compact: bool = false, fixed: bool = false) -> void:
 	project_id = p.id
+	if fixed:
+		_fixed = COMPACT_WIDTH if compact else WIDE_WIDTH
 	flat = true
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Cursor.HOVER
@@ -30,7 +40,7 @@ func _init(p: ProjectData) -> void:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_due = Timetable.deadline(p, App.now())
 	if _due == 0:
-		custom_minimum_size = Vector2(SIZE, SIZE)
+		custom_minimum_size = Vector2(maxf(SIZE, _fixed), SIZE)
 		accessibility_name = Text.t("deadline.add")
 	else:
 		var col := UI.vbox(2)
@@ -53,6 +63,7 @@ func _init(p: ProjectData) -> void:
 		_when = UI.label(when_text(_due), 11, UI.INK_FAINT, false, 700)
 		_when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_when.size_flags_horizontal = Control.SIZE_SHRINK_END
+		_when.visible = not compact
 		col.add_child(_when)
 		add_child(col)
 		UI.ignore_mouse(col)
@@ -73,7 +84,7 @@ func _init(p: ProjectData) -> void:
 
 
 func _fit_col() -> void:
-	custom_minimum_size = Vector2(maxf(SIZE, _col.get_combined_minimum_size().x), SIZE)
+	custom_minimum_size = Vector2(maxf(maxf(SIZE, _fixed), _col.get_combined_minimum_size().x), SIZE)
 
 
 ## The badge's colour for a deadline `seconds_left` away.
@@ -148,8 +159,8 @@ func _shade_to(v: float) -> void:
 func _draw() -> void:
 	if _due > 0:
 		return
-	var c := size * 0.5
-	var r := minf(size.x, size.y) * 0.5 - 1.5
+	var c := Vector2(size.x - SIZE * 0.5, size.y * 0.5)
+	var r := SIZE * 0.5 - 1.5
 	draw_circle(c, r, UI.SURFACE_SOFT.lerp(UI.ACCENT_SOFT, _shade), true, -1.0, true)
 	draw_arc(c, r, 0, TAU, 40, UI.LINE.lerp(UI.ACCENT, _shade), 2.0, true)
 	draw_texture(Icons.texture("flag", 20, UI.INK_SOFT), c - Vector2(10, 10), Color(1, 1, 1, 1.0 - _shade))

@@ -31,6 +31,10 @@ var radius := RADIUS:
 		radius = v
 		_flash.radius = v
 var content: Control
+## Off, the panel can't be dragged (the Projects screen, which you swipe to
+## move between screens): its own buttons act instead, with the same
+## animations (celebrate(), vanish(), collapse(), arrive()).
+var swipeable := true
 
 var _offset := 0.0
 ## How far below its place the panel sits, while it rises in (arrive()).
@@ -72,6 +76,8 @@ func _notification(what: int) -> void:
 
 
 func _gui_input(e: InputEvent) -> void:
+	if not swipeable:
+		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			_tracking = true
