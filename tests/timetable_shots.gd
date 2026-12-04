@@ -172,8 +172,17 @@ func _more_popups() -> void:
 	_close_modal()
 	await _wait(20)
 	var pane: Node = _main()._panes[Vector2i(1, 1)]
-	pane._flip()
-	await _wait(70)
+	var map_rect: Rect2 = _class("res://ui/components/minimap.gd").main_map.rest_rect()
+	for way in ["upright", "sideways"]:
+		var turn: Rect2 = pane._toggle.get_global_rect()
+		check(turn.end.x <= map_rect.position.x and absf(turn.get_center().y - map_rect.get_center().y) < 1.5, "%s, the turn button sits left of the map" % way)
+		var adds: Array = _all(pane, func(n): return n is Button and n.is_visible_in_tree() and n.accessibility_name == "Add category")
+		var pluses: Array = _all(pane, func(n): return n is Button and n.is_visible_in_tree() and n.accessibility_name == "Add an activity")
+		check(adds.size() == 1 and pluses.size() == 1 and adds[0].get_global_rect().end.x <= pluses[0].get_global_rect().position.x
+			and absf(adds[0].get_global_rect().get_center().y - pluses[0].get_global_rect().get_center().y) < 1.5, "%s, Add category is beside the + (%d)" % [way, adds.size()])
+		if way == "upright":
+			pane._flip()
+			await _wait(70)
 	await _shot("phone_sideways_tools")
 	pane._flip()
 	await _wait(70)

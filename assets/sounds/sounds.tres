@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundLibrary" load_steps=67 format=3]
+[gd_resource type="Resource" script_class="SoundLibrary" load_steps=81 format=3]
 
 [ext_resource type="Script" path="res://core/sound_library.gd" id="lib"]
 [ext_resource type="Script" path="res://core/sound_setting.gd" id="set"]
@@ -237,6 +237,62 @@ id = "eagle_screech"
 script = ExtResource("set")
 id = "red_panda_squeak"
 
+[sub_resource type="Resource" id="s_unlock"]
+script = ExtResource("set")
+id = "unlock"
+
+[sub_resource type="Resource" id="s_ocean_ambience"]
+script = ExtResource("set")
+id = "ocean_ambience"
+
+[sub_resource type="Resource" id="s_mammoth_trumpet"]
+script = ExtResource("set")
+id = "mammoth_trumpet"
+
+[sub_resource type="Resource" id="s_fish_blub"]
+script = ExtResource("set")
+id = "fish_blub"
+
+[sub_resource type="Resource" id="s_crab_click"]
+script = ExtResource("set")
+id = "crab_click"
+
+[sub_resource type="Resource" id="s_whale_song"]
+script = ExtResource("set")
+id = "whale_song"
+
+[sub_resource type="Resource" id="s_pterodactyl_screech"]
+script = ExtResource("set")
+id = "pterodactyl_screech"
+
+[sub_resource type="Resource" id="s_triceratops_snort"]
+script = ExtResource("set")
+id = "triceratops_snort"
+
+[sub_resource type="Resource" id="s_stegosaurus_rumble"]
+script = ExtResource("set")
+id = "stegosaurus_rumble"
+
+[sub_resource type="Resource" id="s_diplodocus_call"]
+script = ExtResource("set")
+id = "diplodocus_call"
+
+[sub_resource type="Resource" id="s_t_rex_roar"]
+script = ExtResource("set")
+id = "t_rex_roar"
+
+[sub_resource type="Resource" id="s_reindeer_bell"]
+script = ExtResource("set")
+id = "reindeer_bell"
+
+[sub_resource type="Resource" id="s_egg_wobble"]
+script = ExtResource("set")
+id = "egg_wobble"
+
+[sub_resource type="Resource" id="s_party_horn"]
+script = ExtResource("set")
+id = "party_horn"
+
 [resource]
 script = ExtResource("lib")
-sounds = Array[ExtResource("set")]([SubResource("s_button_click"), SubResource("s_orb_tap"), SubResource("s_map_open"), SubResource("s_locked"), SubResource("s_level_up"), SubResource("s_first_gift"), SubResource("s_gift_odds_up"), SubResource("s_bush_rustle"), SubResource("s_gift_found"), SubResource("s_walk_end"), SubResource("s_thunder"), SubResource("s_walk_gifts"), SubResource("s_gift_pick_up"), SubResource("s_gift_throw"), SubResource("s_gift_splash"), SubResource("s_gift_land"), SubResource("s_trade_new_gift"), SubResource("s_trade_not_yet"), SubResource("s_shelf_pick_up"), SubResource("s_shelf_place"), SubResource("s_shelf_remove"), SubResource("s_project_complete"), SubResource("s_water_ambience"), SubResource("s_daytime_birds"), SubResource("s_night_ambience"), SubResource("s_wind_ambience"), SubResource("s_rain_ambience"), SubResource("s_dog_bark"), SubResource("s_cat_meow"), SubResource("s_rabbit_squeak"), SubResource("s_bird_tweet"), SubResource("s_snail_sludge"), SubResource("s_bear_roar"), SubResource("s_sheep_baa"), SubResource("s_pig_oink"), SubResource("s_tortoise_munch"), SubResource("s_frog_croak"), SubResource("s_fox_yip"), SubResource("s_parakeet_chirp"), SubResource("s_spider_skitter"), SubResource("s_hyrax_squeak"), SubResource("s_lizard_chirp"), SubResource("s_snake_hiss"), SubResource("s_monkey_ooh"), SubResource("s_gorilla_grunt"), SubResource("s_tiger_roar"), SubResource("s_giraffe_hum"), SubResource("s_elephant_trumpet"), SubResource("s_rhino_snort"), SubResource("s_leopard_growl"), SubResource("s_lion_roar"), SubResource("s_eagle_screech"), SubResource("s_red_panda_squeak")])
+sounds = Array[ExtResource("set")]([SubResource("s_button_click"), SubResource("s_orb_tap"), SubResource("s_map_open"), SubResource("s_locked"), SubResource("s_level_up"), SubResource("s_first_gift"), SubResource("s_gift_odds_up"), SubResource("s_bush_rustle"), SubResource("s_gift_found"), SubResource("s_walk_end"), SubResource("s_thunder"), SubResource("s_walk_gifts"), SubResource("s_gift_pick_up"), SubResource("s_gift_throw"), SubResource("s_gift_splash"), SubResource("s_gift_land"), SubResource("s_trade_new_gift"), SubResource("s_trade_not_yet"), SubResource("s_shelf_pick_up"), SubResource("s_shelf_place"), SubResource("s_shelf_remove"), SubResource("s_project_complete"), SubResource("s_water_ambience"), SubResource("s_daytime_birds"), SubResource("s_night_ambience"), SubResource("s_wind_ambience"), SubResource("s_rain_ambience"), SubResource("s_dog_bark"), SubResource("s_cat_meow"), SubResource("s_rabbit_squeak"), SubResource("s_bird_tweet"), SubResource("s_snail_sludge"), SubResource("s_bear_roar"), SubResource("s_sheep_baa"), SubResource("s_pig_oink"), SubResource("s_tortoise_munch"), SubResource("s_frog_croak"), SubResource("s_fox_yip"), SubResource("s_parakeet_chirp"), SubResource("s_spider_skitter"), SubResource("s_hyrax_squeak"), SubResource("s_lizard_chirp"), SubResource("s_snake_hiss"), SubResource("s_monkey_ooh"), SubResource("s_gorilla_grunt"), SubResource("s_tiger_roar"), SubResource("s_giraffe_hum"), SubResource("s_elephant_trumpet"), SubResource("s_rhino_snort"), SubResource("s_leopard_growl"), SubResource("s_lion_roar"), SubResource("s_eagle_screech"), SubResource("s_red_panda_squeak"), SubResource("s_unlock"), SubResource("s_ocean_ambience"), SubResource("s_mammoth_trumpet"), SubResource("s_fish_blub"), SubResource("s_crab_click"), SubResource("s_whale_song"), SubResource("s_pterodactyl_screech"), SubResource("s_triceratops_snort"), SubResource("s_stegosaurus_rumble"), SubResource("s_diplodocus_call"), SubResource("s_t_rex_roar"), SubResource("s_reindeer_bell"), SubResource("s_egg_wobble"), SubResource("s_party_horn")])

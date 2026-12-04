@@ -181,6 +181,10 @@ func test_editable_resources_load() -> void:
 		check(not seen.has(s.id), "%s is listed once" % s.id)
 		seen[s.id] = true
 	check(lib.find("dog_bark") != null and lib.find("dog_bark").stream != null, "listed sounds keep their recordings")
+	for a in Content.animals:
+		check(lib.find(str(a["sound"])) != null, "%s's sound is in the sound list" % a["id"])
+	for file in Audio.AMBIENCE.values():
+		check(lib.find(file) != null, "%s is in the sound list" % file)
 	check(load("res://ui/motion.tres") is MotionStyle, "the motion settings load")
 	check(load("res://art/walk/bush.tscn") is PackedScene, "the bush loads")
 

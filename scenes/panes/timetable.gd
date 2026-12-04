@@ -82,9 +82,10 @@ func build() -> void:
 	col.add_child(_head_fold)
 	if App.phone_layout():
 		_tools = UI.hbox(int(TOGGLE_GAP))
-		_tools.add_child(UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, TOOL_SIZE))
+		# In the same order as the title row: Add category, then the +.
 		if room_for_more:
 			_tools.add_child(UI.round_button("category_add", Text.t("timetable.add_category"), func(): TimetableForms.edit_category(null), UI.SURFACE, UI.INK, TOOL_SIZE))
+		_tools.add_child(UI.round_button("plus", Text.t("timetable.add_activity"), func(): _new_activity(), UI.ACCENT, UI.ON_ACCENT, TOOL_SIZE))
 		add_child(_tools)
 		# The turn button doesn't turn: it waits beside the map either way.
 		_toggle = _toggle_button(TOOL_SIZE)
