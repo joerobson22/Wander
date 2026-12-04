@@ -110,6 +110,7 @@ func _run() -> void:
 			await _wait(60)
 	await _more_popups()
 	await _done_activities()
+	await _scroll_days()
 	app.set_setting("debug_phone_view", false)
 	app.set_setting("debug_theme", "dark")
 	await _wait(30)
@@ -219,6 +220,87 @@ func _done_activities() -> void:
 	await _wait(40)
 	await _shot("phone_edit_done")
 	_close_modal()
+	await _wait(20)
+	# Done in the popup: no Cancel; a long green Done that ticks off just
+	# that day, closes the popup and plays the chip going green. Spanish
+	# vocab (part way) fills its bar first; the gym (repeating, no project)
+	# just goes green, and only that day.
+	var modal := _class("res://ui/modal.gd")
+	var pane: Node = _main()._panes[Vector2i(1, 1)]
+	for id in ["a_span", "a_gym"]:
+		var a: Object = t.activity(id)
+		var day: int = today if a.occurs_on(today) else a.next_on(today)
+		pane._grid.show_day(maxi(today, day - 1))
+		await _wait(20)
+		var chip: Object = null
+		for c in pane._grid.chips():
+			if c.activity.id == id and c.day == day:
+				chip = c
+		check(chip != null, "%s has a chip" % id)
+		if chip == null:
+			continue
+		pane._on_chip(chip)
+		await _wait(40)
+		var top: Node = modal.top()
+		check(_find(top, func(n): return n is Button and n.text == "Cancel") == null, "the activity popup has no Cancel")
+		var done: Button = _find(top, func(n): return n is Button and n.is_visible_in_tree() and n.accessibility_name == "Done")
+		check(done != null, "%s's popup has Done" % id)
+		if done == null:
+			_close_modal()
+			continue
+		var width: float = done.get_global_rect().size.x
+		check(width > top.body.get_global_rect().size.x * 0.75, "Done is long (%.0f)" % width)
+		await _shot("phone_popup_done_%s" % id)
+		var at := done.get_global_rect().get_center()
+		await _drag(at, at, 1)
+		await _wait(4)
+		check(t.done.has(t.key(id, day)) and not modal.is_open(), "Done ticks it off and closes the popup")
+		if id == "a_gym":
+			check(not t.done.has(t.key(id, a.next_on(day + 1))), "just that day")
+		for i in 5:
+			await _shot("phone_completing_%s_%d" % [id, i])
+			await _wait(7)
+		await _wait(40)
+		var now_chip: Object = null
+		for c in pane._grid.chips():
+			if c.activity.id == id and c.day == day:
+				now_chip = c
+		check(now_chip != null and now_chip._green == 1.0, "and its chip ends up green")
+		await _shot("phone_completed_%s" % id)
+		# Ticked: its popup offers to take it back off.
+		pane._on_chip(now_chip)
+		await _wait(40)
+		check(_find(modal.top(), func(n): return n is Button and n.is_visible_in_tree() and n.accessibility_name == "Not done yet") != null, "a ticked one can be unticked")
+		if id == "a_gym":
+			await _shot("phone_popup_ticked")
+		_close_modal()
+		await _wait(20)
+	pane._grid.show_day(today)
+	await _wait(20)
+
+
+## The days scroll like any list: a flick carries on and slows, and the
+## wheel glides them sideways (there's no scrolling down the grid itself).
+func _scroll_days() -> void:
+	var app := _app()
+	app.go("timetable")
+	await _wait(40)
+	var pane: Node = _main()._panes[Vector2i(1, 1)]
+	var days: ScrollContainer = pane._grid._scroll
+	pane._grid.show_day(app.today())
+	await _wait(20)
+	var mid: Vector2 = days.get_global_rect().get_center()
+	await _drag(mid + Vector2(50, 0), mid - Vector2(50, 0), 6)
+	var let_go := days.scroll_horizontal
+	await _wait(8)
+	check(days.scroll_horizontal > let_go + 8, "a flick across the days carries on (%d, then %d)" % [let_go, days.scroll_horizontal])
+	await _wait(160)
+	var settled := days.scroll_horizontal
+	await _wheel(mid, MOUSE_BUTTON_WHEEL_DOWN)
+	var early := days.scroll_horizontal
+	await _wait(30)
+	check(early > settled and days.scroll_horizontal > early, "the wheel glides the days sideways (%d, %d, %d)" % [settled, early, days.scroll_horizontal])
+	pane._grid.show_day(app.today())
 	await _wait(20)
 
 

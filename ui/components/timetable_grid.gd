@@ -22,6 +22,8 @@ extends Control
 signal chip_tapped(chip: ActivityChip)
 signal category_tapped(category_id: String)
 signal deadline_tapped(project_id: String)
+## The chips were (re)made, for the days near what's on show.
+signal chips_made
 
 const LABEL_W := 34.0
 const HEAD_H := 48.0
@@ -207,6 +209,9 @@ func _build() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	# Its own drawing (the rounded mask) is what its contents show through.
 	_scroll.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	# Its bands and shading reach past the days at each end, so stretching
+	# past the first or last day would show their seams: it stops there.
+	SmoothScroll.no_stretch(_scroll)
 	_scroll.draw.connect(_draw_mask)
 	_scroll.get_h_scroll_bar().value_changed.connect(func(_v): _on_scrolled())
 	add_child(_scroll)
@@ -394,6 +399,7 @@ func _make_chips() -> void:
 			_lane.add_child(b)
 	_lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place_chips()
+	chips_made.emit()
 
 
 func _place_chips() -> void:

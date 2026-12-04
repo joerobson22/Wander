@@ -22,7 +22,9 @@ const GAP := 16
 ## Opens the activity popup: a new one on `day` when `a` is null, else `a`
 ## as it is on `day`. `on_start_walk(activity, day, from)` heads off on a
 ## walk for its project (shown for an ongoing project's activity today).
-static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) -> void:
+## `on_done(activity, day)` is told when Done ticks it off for that day (the
+## popup has closed by then), so the timetable can play its chip going green.
+static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable, on_done: Callable = Callable()) -> void:
 	var t := App.state.timetable
 	if t.categories.is_empty():
 		Toast.show_text(Text.t("timetable.need_category"), "plus")
@@ -41,7 +43,7 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 	m.body.add_child(form)
 
 	if editing:
-		var status := _status(a, day, m, on_start_walk)
+		var status := _status(a, day, m, on_start_walk, on_done)
 		if status:
 			_put(form, status)
 
@@ -183,15 +185,13 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 		draft.repeat = how_menu.current if on else "never"
 		repeat_fold.slide_to(1.0 if on else 0.0, DROP))
 
-	# Along the bottom: delete (editing), cancel and save.
+	# Along the bottom: delete (editing) and save. No Cancel: the × in the
+	# corner (or a tap outside) closes it without saving.
 	var buttons := UI.hbox(10)
 	if editing:
 		var bin := UI.round_button("bin", Text.t("timetable.delete_activity"), func():
 			_delete(a, day, m), UI.DANGER, UI.ON_COLOUR, 50)
 		buttons.add_child(bin)
-	var cancel := UI.button(Text.t("common.cancel"), m.close.bind(null), "quiet")
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_child(cancel)
 	var save := UI.button(Text.t("common.save") if editing else Text.t("timetable.add"), Callable(), "accent")
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save.pressed.connect(func():
@@ -232,9 +232,12 @@ static func edit_activity(a: ActivityData, day: int, on_start_walk: Callable) ->
 
 
 ## Editing an activity: how it's going today, with Start walk for an
-## ongoing project's activity on today, and the Done switch. null when
-## there's nothing to show.
-static func _status(a: ActivityData, day: int, m: Modal, on_start_walk: Callable) -> Control:
+## ongoing project's activity on today, and Done. Done is a long green
+## button that ticks off just this day straight away: the popup closes
+## (unsaved edits go, as with the ×) and the chip goes green under confetti.
+## Once ticked, the button takes it back off instead; once a target is met
+## by walks there's nothing to tick, so it says so.
+static func _status(a: ActivityData, day: int, m: Modal, on_start_walk: Callable, on_done: Callable) -> Control:
 	var p := Timetable.progress(App.state, a, day)
 	var box := UI.panel(UI.SURFACE_SOFT, 18, 14)
 	var col := UI.vbox(10)
@@ -251,28 +254,45 @@ static func _status(a: ActivityData, day: int, m: Modal, on_start_walk: Callable
 		if int(p["target"]) > 0:
 			col.add_child(UI.progress_line(p["fraction"], UI.SUCCESS if p["done"] else UI.series_colour(project.id), 6))
 		if not project.is_complete() and day == App.today() and on_start_walk.is_valid():
-			var walk := UI.icon_text_button("walk", Text.t("timetable.start_walk"), "accent")
+			# White, so Done (below, green) is the one thing that stands out.
+			var walk := UI.icon_text_button("walk", Text.t("timetable.start_walk"), "white")
 			walk.pressed.connect(func():
 				var from := walk.get_global_rect().get_center()
 				m.close(null)
 				on_start_walk.call(a, day, from))
 			col.add_child(walk)
-	# Done by hand.
-	var row := UI.hbox(10)
-	var words := UI.label(Text.t("timetable.done"), 16, UI.INK, false, 800)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(words)
 	var ticked: bool = p["ticked"]
 	var met: bool = p["done"] and not ticked
 	if met:
+		var row := UI.hbox(10)
+		var words := UI.label(Text.t("timetable.done"), 16, UI.INK, false, 800)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(words)
 		row.add_child(UI.tag(Text.t("timetable.target_met"), UI.SUCCESS, UI.ON_COLOUR, 12))
+		col.add_child(row)
+	elif ticked:
+		var undo := UI.icon_text_button("undo", Text.t("timetable.not_done"), "quiet")
+		undo.pressed.connect(func():
+			m.close(true)
+			App.set_activity_done(a.id, day, false))
+		col.add_child(undo)
 	else:
-		var sw := Switch.new(ticked)
-		sw.accessibility_name = Text.t("timetable.done")
-		sw.toggled.connect(func(on: bool): App.set_activity_done(a.id, day, on))
-		row.add_child(sw)
-	col.add_child(row)
+		var done := UI.icon_text_button("check", Text.t("timetable.done"), "success")
+		done.pressed.connect(func():
+			m.close(true)
+			if on_done.is_valid():
+				on_done.call(a, day)
+			else:
+				App.set_activity_done(a.id, day, true))
+		col.add_child(done)
+	# Nothing to say about how it's going (no project): just the button,
+	# not a box round it.
+	if project == null and col.get_child_count() == 1:
+		var only := col.get_child(0)
+		col.remove_child(only)
+		box.free()
+		return only
 	return box
 
 

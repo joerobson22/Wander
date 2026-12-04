@@ -64,16 +64,15 @@ func build() -> void:
 	filter.accessibility_name = Text.t("projects.filter_by")
 	filter.chosen.connect(func(option, _r):
 		App.set_setting(FILTER_KEY, option))
-	list_head.add_child(_named(Text.t("projects.filter_by"), filter))
+	list_head.add_child(Dropdown.captioned(Text.t("projects.filter_by"), filter))
 	var sort := Dropdown.for_setting(sorts(), SORT_KEY, sort_by(), true)
-	sort.prefix = ""
 	sort.select(sort_by())
 	sort.accessibility_name = Text.t("common.sort_by")
 	sort.chosen.connect(func(_by, _reversed):
 		_fill_list()
 		if scroll:
 			scroll.scroll_vertical = 0)
-	list_head.add_child(_named(Text.t("common.sort_by"), sort))
+	list_head.add_child(Dropdown.captioned(Text.t("common.sort_by"), sort))
 	col.add_child(list_head)
 
 	if listed.is_empty():
@@ -94,16 +93,6 @@ func build() -> void:
 	col.add_child(holder)
 	_fill_list()
 	_make_room(holder, stats, list_head, inner)
-
-
-## A menu with its name in small muted words above it.
-static func _named(caption: String, menu: Control) -> Control:
-	var v := UI.vbox(4)
-	v.size_flags_vertical = Control.SIZE_SHRINK_END
-	var l := UI.label(caption, 12, UI.INK_FAINT, false, 700)
-	v.add_child(l)
-	v.add_child(menu)
-	return v
 
 
 ## The saved sort, or Last focus (also for an order this screen no longer has).
