@@ -10,11 +10,12 @@ extends Button
 ## As tall as the grade corner, so ongoing and completed rows line up.
 const SIZE := 42.0
 const PILL_HEIGHT := 25
-## On the Projects screen it's always this wide (the badge and its date, or
-## just the badge on a phone), so the buttons beside it line up from panel
-## to panel; the empty circle sits at its right.
-const WIDE_WIDTH := 104.0
-const COMPACT_WIDTH := 66.0
+## On the Projects screen it's always one width (wide_width(): the badge
+## and the longest date it could show; or just the badge on a phone), so the
+## buttons beside it line up from panel to panel; the empty circle sits at
+## its right.
+const COMPACT_WIDTH := 56.0
+static var _wide := 0.0
 
 var project_id := ""
 var _shade := 0.0
@@ -24,6 +25,9 @@ var _when: Label
 var _due := 0
 var _col: VBoxContainer
 var _fixed := 0.0
+## The empty circle's size: a little smaller on a phone's Projects screen,
+## like the category button beside it.
+var _circle := SIZE
 
 
 ## `compact` leaves the due date out (just the badge); `fixed` keeps it one
@@ -31,7 +35,9 @@ var _fixed := 0.0
 func _init(p: ProjectData, compact: bool = false, fixed: bool = false) -> void:
 	project_id = p.id
 	if fixed:
-		_fixed = COMPACT_WIDTH if compact else WIDE_WIDTH
+		_fixed = COMPACT_WIDTH if compact else wide_width()
+	if compact:
+		_circle = CategoryButton.PHONE_SIZE
 	flat = true
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Cursor.HOVER
@@ -85,6 +91,20 @@ func _init(p: ProjectData, compact: bool = false, fixed: bool = false) -> void:
 
 func _fit_col() -> void:
 	custom_minimum_size = Vector2(maxf(maxf(SIZE, _fixed), _col.get_combined_minimum_size().x), SIZE)
+
+
+## As wide as the widest due date ("Wed 30 Sep, 23:59" in any weekday and
+## month), worked out once.
+static func wide_width() -> float:
+	if _wide == 0.0:
+		var font := UI.font(false, 700)
+		var widest := 0.0
+		for day in Text.list("dates.days_short"):
+			for month in Text.list("dates.months"):
+				var t := Text.t("deadline.when", {"weekday": day, "day": 30, "month": month, "time": "00:00"})
+				widest = maxf(widest, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
+		_wide = ceilf(widest) + 2.0
+	return _wide
 
 
 ## The badge's colour for a deadline `seconds_left` away.
@@ -159,9 +179,10 @@ func _shade_to(v: float) -> void:
 func _draw() -> void:
 	if _due > 0:
 		return
-	var c := Vector2(size.x - SIZE * 0.5, size.y * 0.5)
-	var r := SIZE * 0.5 - 1.5
+	var c := Vector2(size.x - _circle * 0.5, size.y * 0.5)
+	var r := _circle * 0.5 - 1.5
 	draw_circle(c, r, UI.SURFACE_SOFT.lerp(UI.ACCENT_SOFT, _shade), true, -1.0, true)
 	draw_arc(c, r, 0, TAU, 40, UI.LINE.lerp(UI.ACCENT, _shade), 2.0, true)
-	draw_texture(Icons.texture("flag", 20, UI.INK_SOFT), c - Vector2(10, 10), Color(1, 1, 1, 1.0 - _shade))
-	draw_texture(Icons.texture("flag", 20, UI.ACCENT), c - Vector2(10, 10), Color(1, 1, 1, _shade))
+	var px := int(r * 0.95)
+	draw_texture(Icons.texture("flag", px, UI.INK_SOFT), c - Vector2(px, px) * 0.5, Color(1, 1, 1, 1.0 - _shade))
+	draw_texture(Icons.texture("flag", px, UI.ACCENT), c - Vector2(px, px) * 0.5, Color(1, 1, 1, _shade))

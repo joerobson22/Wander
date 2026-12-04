@@ -8,19 +8,20 @@ extends Button
 ## land in by default.
 
 const SIZE := 42.0
+const PHONE_SIZE := 36.0
 
 var project_id := ""
 var _colour := Color.TRANSPARENT
 var _shade := 0.0
 
 
-func _init(p: ProjectData) -> void:
+func _init(p: ProjectData, across: float = SIZE) -> void:
 	project_id = p.id
 	flat = true
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Cursor.HOVER
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	custom_minimum_size = Vector2(SIZE, SIZE)
+	custom_minimum_size = Vector2(across, across)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	var c := App.state.timetable.category_for_project(p.id)
@@ -85,7 +86,7 @@ func _shade_to(v: float) -> void:
 func _draw() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.5 - 1.5
-	var px := 20
+	var px := int(r * 0.95)
 	if _colour.a > 0.0:
 		var fill := _colour.darkened(0.12 * _shade)
 		draw_circle(c, r, fill, true, -1.0, true)

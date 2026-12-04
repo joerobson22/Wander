@@ -42,7 +42,8 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	var sb := UI.box(Color.TRANSPARENT if flat else UI.SURFACE, Color.TRANSPARENT, 24)
 	if not flat:
 		UI.with_shadow(sb, 0.8)
-	sb.set_content_margin_all(16)
+	# Phones' Projects screen is narrow: a slimmer edge leaves the name room.
+	sb.set_content_margin_all(12 if folds and App.phone_layout() else 16)
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -59,9 +60,9 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 		top.custom_minimum_size.y = _GradeButton.SIZE
 	var phone := App.phone_layout()
 	top.add_child(_status_badge(p.is_complete(), 26 if folds and phone else 30))
-	var title := UI.trimmed(p.name, 18 if folds and phone else 21, UI.INK, true, 600)
+	var title := UI.trimmed(p.name, 17 if folds and phone else 21, UI.INK, true, 600)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var time_size := 15 if folds and phone else 17
+	var time_size := 14 if folds and phone else 17
 	var time := UI.label(Stats.format_duration(App.state.project_seconds(p.id)), time_size, UI.ACCENT, true, 600)
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var bar := UI.label("|", time_size + 1, UI.LINE, false, 600)
@@ -71,13 +72,29 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 		# place: the name has the room left over (trimmed sooner if it's
 		# long), the time a column as wide as the longest time, and the
 		# corner a fixed width whatever's in it.
+		# The name column is as wide as the longest name of any project (so
+		# shorter names get room after them), or what room there is.
+		title.size_flags_horizontal = Control.SIZE_FILL
 		top.add_child(title)
 		var times := UI.hbox(8)
 		times.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		times.add_child(bar)
+		# (No bar between them on a phone: the room goes to the name.)
+		if not phone:
+			times.add_child(bar)
 		time.custom_minimum_size.x = time_width(time_size)
 		times.add_child(time)
 		top.add_child(times)
+		top.add_child(UI.spacer())
+		var want := name_width(title.get_theme_font_size("font_size"))
+		top.resized.connect(func():
+			var others := 0.0
+			for c in top.get_children():
+				if c != title and c.visible:
+					others += c.get_combined_minimum_size().x
+			var room := top.size.x - others - top.get_theme_constant("separation") * (top.get_child_count() - 1)
+			var w := floorf(clampf(want, 0.0, maxf(room, 0.0)))
+			if absf(title.custom_minimum_size.x - w) > 0.5:
+				title.custom_minimum_size.x = w)
 	else:
 		# The name takes what it needs (up to the room there is) and the time
 		# follows straight after it.
@@ -107,9 +124,9 @@ func _init(p: ProjectData, gradeable: bool = false, flat: bool = false, on_close
 	var category_button: CategoryButton = null
 	if gradeable and not p.is_complete():
 		if folds:
-			category_button = CategoryButton.new(p)
+			category_button = CategoryButton.new(p, CategoryButton.PHONE_SIZE if phone else CategoryButton.SIZE)
 			corner.add_child(category_button)
-		deadline_button = DeadlineButton.new(p, folds and phone)
+		deadline_button = DeadlineButton.new(p, folds and phone, folds)
 		corner.add_child(deadline_button)
 	elif graded and not gradeable:
 		var badge := UI.grade_badge(p.grade, 42)
@@ -207,10 +224,22 @@ static func time_width(font_size: int) -> float:
 	return ceilf(widest) + 2.0
 
 
+## How wide the Projects screen's name column wants to be at `font_size`:
+## the longest name of any project.
+static func name_width(font_size: int) -> float:
+	var font := UI.font(true, 600)
+	var widest := 0.0
+	for p in App.state.projects:
+		widest = maxf(widest, font.get_string_size(p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return ceilf(widest) + 4.0
+
+
 ## The Projects screen's corner (category and deadline, or the grade): as
 ## wide on every panel, so names and times line up whatever's in it.
 static func corner_width() -> float:
-	return CategoryButton.SIZE + 8.0 + (DeadlineButton.COMPACT_WIDTH if App.phone_layout() else DeadlineButton.WIDE_WIDTH)
+	if App.phone_layout():
+		return CategoryButton.PHONE_SIZE + 8.0 + DeadlineButton.COMPACT_WIDTH
+	return CategoryButton.SIZE + 8.0 + DeadlineButton.wide_width()
 
 
 ## Whether the body is showing (or on its way out).
