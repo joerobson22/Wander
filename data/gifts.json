@@ -257,7 +257,7 @@
 			"table": "dog",
 			"rarity": "epic",
 			"name": "Squeaky Bone",
-			"description": "A placeholder for Joe to rename."
+			"description": "Squeak!"
 		},
 		{
 			"id": "dog_legendary",
@@ -298,7 +298,7 @@
 			"table": "cat",
 			"rarity": "epic",
 			"name": "Ball of Yarn",
-			"description": "A placeholder for Joe to rename."
+			"description": "Knit something with it idk."
 		},
 		{
 			"id": "cat_legendary",
@@ -339,7 +339,7 @@
 			"table": "rabbit",
 			"rarity": "epic",
 			"name": "Golden Carrot",
-			"description": "A placeholder for Joe to rename."
+			"description": "Best food in the game."
 		},
 		{
 			"id": "rabbit_legendary",
@@ -380,7 +380,7 @@
 			"table": "sheep",
 			"rarity": "epic",
 			"name": "Shearing Comb",
-			"description": "A placeholder for Joe to rename."
+			"description": "Just in time for summer."
 		},
 		{
 			"id": "sheep_legendary",
@@ -421,7 +421,7 @@
 			"table": "bird",
 			"rarity": "epic",
 			"name": "Shiny Feather",
-			"description": "A placeholder for Joe to rename."
+			"description": "Woah woah woah look at it shine."
 		},
 		{
 			"id": "bird_legendary",
@@ -463,14 +463,14 @@
 			"table": "pig",
 			"rarity": "epic",
 			"name": "Truffle",
-			"description": "A placeholder for Joe to rename."
+			"description": "Ready to extract some tasty oil."
 		},
 		{
 			"id": "pig_legendary",
 			"table": "pig",
 			"rarity": "legendary",
 			"name": "Muddy Wellies",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Splish splash!",
 			"slot": "shoes",
 			"style": "wellies",
 			"colour": "#8a5a3a"
@@ -504,7 +504,7 @@
 			"table": "snail",
 			"rarity": "epic",
 			"name": "Spiral Shell",
-			"description": "A placeholder for Joe to rename."
+			"description": "Looks pretty."
 		},
 		{
 			"id": "snail_legendary",
@@ -545,14 +545,14 @@
 			"table": "tortoise",
 			"rarity": "epic",
 			"name": "Old Map",
-			"description": "A placeholder for Joe to rename."
+			"description": "Where does it lead?"
 		},
 		{
 			"id": "tortoise_legendary",
 			"table": "tortoise",
 			"rarity": "legendary",
 			"name": "Ancient Staff",
-			"description": "A placeholder for Joe to rename.",
+			"description": "From a long-ago time. Who knows what it does?",
 			"slot": "walking_stick",
 			"style": "staff",
 			"colour": "#8a6248",
@@ -588,7 +588,7 @@
 			"table": "bear",
 			"rarity": "epic",
 			"name": "Honey Pot",
-			"description": "A placeholder for Joe to rename."
+			"description": "Once the honey is gone you can put things in it."
 		},
 		{
 			"id": "bear_legendary",
@@ -631,7 +631,7 @@
 			"table": "frog",
 			"rarity": "epic",
 			"name": "Lily Pad",
-			"description": "A placeholder for Joe to rename."
+			"description": "A comfy home for a little frog."
 		},
 		{
 			"id": "frog_legendary",
@@ -673,14 +673,14 @@
 			"table": "fox",
 			"rarity": "epic",
 			"name": "Hen's Egg",
-			"description": "A placeholder for Joe to rename."
+			"description": "I don't think that belongs to you..."
 		},
 		{
 			"id": "fox_legendary",
 			"table": "fox",
 			"rarity": "legendary",
 			"name": "Fox Slippers",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Fuzzy and warm and orange.",
 			"slot": "shoes",
 			"style": "slippers",
 			"colour": "#e07b39"
@@ -714,7 +714,7 @@
 			"table": "parakeet",
 			"rarity": "epic",
 			"name": "Little Mirror",
-			"description": "A placeholder for Joe to rename."
+			"description": "Look, it's you!"
 		},
 		{
 			"id": "parakeet_legendary",
@@ -732,7 +732,7 @@
 			"table": "parakeet",
 			"rarity": "legendary",
 			"name": "Feather Mittens",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Maybe if you flap quickly enough you'll fly away.",
 			"slot": "gloves",
 			"style": "mittens",
 			"colour": "#3cb371"
@@ -756,14 +756,14 @@
 			"table": "spider",
 			"rarity": "epic",
 			"name": "Dewdrop Web",
-			"description": "A placeholder for Joe to rename."
+			"description": "Woven at dawn."
 		},
 		{
 			"id": "spider_legendary",
 			"table": "spider",
 			"rarity": "legendary",
 			"name": "Spooky Wand",
-			"description": "A placeholder for Joe to rename.",
+			"description": "What kind of nefarious activities could be produced by this wand?",
 			"slot": "walking_stick",
 			"style": "wand",
 			"colour": "#3b2f4a"
@@ -773,7 +773,7 @@
 			"table": "spider",
 			"rarity": "legendary",
 			"name": "Silk Gloves",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Excellent quality.",
 			"slot": "gloves",
 			"style": "mittens",
 			"colour": "#ecebe6"
@@ -797,14 +797,14 @@
 			"table": "hyrax",
 			"rarity": "epic",
 			"name": "Warm Stone",
-			"description": "A placeholder for Joe to rename."
+			"description": "It's been sitting in the sun all day."
 		},
 		{
 			"id": "hyrax_legendary",
 			"table": "hyrax",
 			"rarity": "legendary",
 			"name": "Desert Sandals",
-			"description": "A placeholder for Joe to rename.",
+			"description": "#getthedogsout",
 			"slot": "shoes",
 			"style": "sandals",
 			"colour": "#d8b07a"
@@ -839,7 +839,7 @@
 			"table": "lizard",
 			"rarity": "epic",
 			"name": "Shed Skin",
-			"description": "A placeholder for Joe to rename."
+			"description": "Ew."
 		},
 		{
 			"id": "lizard_legendary",
@@ -880,14 +880,14 @@
 			"table": "snake",
 			"rarity": "epic",
 			"name": "Desert Rose",
-			"description": "A placeholder for Joe to rename."
+			"description": "Grows only in the harshest conditions."
 		},
 		{
 			"id": "snake_legendary",
 			"table": "snake",
 			"rarity": "legendary",
 			"name": "Charmer's Wand",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Mind control is cool I think.",
 			"slot": "walking_stick",
 			"style": "wand",
 			"colour": "#d9a441"
@@ -921,14 +921,14 @@
 			"table": "monkey",
 			"rarity": "epic",
 			"name": "Banana Bunch",
-			"description": "A placeholder for Joe to rename."
+			"description": "A bunch of bananas."
 		},
 		{
 			"id": "monkey_legendary",
 			"table": "monkey",
 			"rarity": "legendary",
 			"name": "Grip Gloves",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Alex Honnold could use some of these.",
 			"slot": "gloves",
 			"style": "mittens",
 			"colour": "#6b4c38"
@@ -938,7 +938,7 @@
 			"table": "monkey",
 			"rarity": "legendary",
 			"name": "Vine Sandals",
-			"description": "A placeholder for Joe to rename.",
+			"description": "#getthedogsout",
 			"slot": "shoes",
 			"style": "sandals",
 			"colour": "#5a8f3a"
@@ -962,14 +962,14 @@
 			"table": "gorilla",
 			"rarity": "epic",
 			"name": "Bamboo Shoot",
-			"description": "A placeholder for Joe to rename."
+			"description": "Crunchy lunch for a bunch of gorillas."
 		},
 		{
 			"id": "gorilla_legendary",
 			"table": "gorilla",
 			"rarity": "legendary",
 			"name": "Jungle Staff",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Jungley and staff.",
 			"slot": "walking_stick",
 			"style": "staff",
 			"colour": "#5a8f3a",
@@ -1006,7 +1006,7 @@
 			"table": "tiger",
 			"rarity": "epic",
 			"name": "Striped Pebble",
-			"description": "A placeholder for Joe to rename."
+			"description": "No other pebble is like this one. Apart from any others the Tiger gives you."
 		},
 		{
 			"id": "tiger_legendary",
@@ -1050,14 +1050,14 @@
 			"table": "giraffe",
 			"rarity": "epic",
 			"name": "Acacia Sprig",
-			"description": "A placeholder for Joe to rename."
+			"description": "Tasty for giraffes."
 		},
 		{
 			"id": "giraffe_legendary",
 			"table": "giraffe",
 			"rarity": "legendary",
 			"name": "Tall Cane",
-			"description": "A placeholder for Joe to rename.",
+			"description": "If you were really tall this cane would be really useful.",
 			"slot": "walking_stick",
 			"style": "cane",
 			"colour": "#c9a46a",
@@ -1093,14 +1093,14 @@
 			"table": "elephant",
 			"rarity": "epic",
 			"name": "Peanut Sack",
-			"description": "A placeholder for Joe to rename."
+			"description": "I miss GBK's peanuts. They were fantastic."
 		},
 		{
 			"id": "elephant_legendary",
 			"table": "elephant",
 			"rarity": "legendary",
 			"name": "Safari Cane",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Camoflagued in the safari scenery.",
 			"slot": "walking_stick",
 			"style": "cane",
 			"colour": "#c8a26a"
@@ -1135,14 +1135,14 @@
 			"table": "rhino",
 			"rarity": "epic",
 			"name": "Mud Ball",
-			"description": "A placeholder for Joe to rename."
+			"description": "Cheers bro I'm muddy now."
 		},
 		{
 			"id": "rhino_legendary",
 			"table": "rhino",
 			"rarity": "legendary",
 			"name": "Stomping Boots",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Stomp stomp stomp.",
 			"slot": "shoes",
 			"style": "boots",
 			"colour": "#7d7f86"
@@ -1177,7 +1177,7 @@
 			"table": "leopard",
 			"rarity": "epic",
 			"name": "Spotted Leaf",
-			"description": "A placeholder for Joe to rename."
+			"description": "Probably is deprived of potassium."
 		},
 		{
 			"id": "leopard_legendary",
@@ -1195,7 +1195,7 @@
 			"table": "leopard",
 			"rarity": "legendary",
 			"name": "Spotted Trainers",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Spotty.",
 			"slot": "shoes",
 			"style": "trainers",
 			"pattern": "spots",
@@ -1220,7 +1220,7 @@
 			"table": "lion",
 			"rarity": "epic",
 			"name": "Mane Tuft",
-			"description": "A placeholder for Joe to rename."
+			"description": "Wear it to feel like Mufasa himself."
 		},
 		{
 			"id": "lion_legendary",
@@ -1238,7 +1238,7 @@
 			"table": "lion",
 			"rarity": "legendary",
 			"name": "Lion Paws",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Meow.",
 			"slot": "gloves",
 			"style": "paws",
 			"colour": "#d9a441",
@@ -1263,7 +1263,7 @@
 			"table": "eagle",
 			"rarity": "epic",
 			"name": "Eagle Egg",
-			"description": "A placeholder for Joe to rename."
+			"description": "Ready to hatch into a lovely eagle."
 		},
 		{
 			"id": "eagle_legendary",
@@ -1305,14 +1305,14 @@
 			"table": "red_panda",
 			"rarity": "epic",
 			"name": "Cherry Bundle",
-			"description": "A placeholder for Joe to rename."
+			"description": "Dude I love cherries thanks."
 		},
 		{
 			"id": "red_panda_legendary",
 			"table": "red_panda",
 			"rarity": "legendary",
 			"name": "Blossom Branch",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Pink and blossoming.",
 			"slot": "walking_stick",
 			"style": "staff",
 			"colour": "#f6c6d4",
@@ -1349,14 +1349,14 @@
 			"table": "mammoth",
 			"rarity": "epic",
 			"name": "Ancient Tooth",
-			"description": "A placeholder for Joe to rename."
+			"description": "Old and also ancient."
 		},
 		{
 			"id": "mammoth_legendary",
 			"table": "mammoth",
 			"rarity": "legendary",
 			"name": "Tusk Cane",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Tusky.",
 			"slot": "walking_stick",
 			"style": "cane",
 			"colour": "#f5f0e6"
@@ -1390,14 +1390,14 @@
 			"table": "fish",
 			"rarity": "epic",
 			"name": "Message in a Bottle",
-			"description": "A placeholder for Joe to rename."
+			"description": "'fih'"
 		},
 		{
 			"id": "fish_legendary",
 			"table": "fish",
 			"rarity": "legendary",
 			"name": "Fin Flippers",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Just keep swimming.",
 			"slot": "shoes",
 			"style": "flippers",
 			"colour": "#ff9a3c"
@@ -1407,7 +1407,7 @@
 			"table": "fish",
 			"rarity": "legendary",
 			"name": "Bubble Wand",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Pop!",
 			"slot": "walking_stick",
 			"style": "wand",
 			"colour": "#7fd3e8"
@@ -1431,14 +1431,14 @@
 			"table": "crab",
 			"rarity": "epic",
 			"name": "Sunken Coin",
-			"description": "A placeholder for Joe to rename."
+			"description": "Found int eh deep depths."
 		},
 		{
 			"id": "crab_legendary",
 			"table": "crab",
 			"rarity": "legendary",
 			"name": "Claw Mitts",
-			"description": "A placeholder for Joe to rename.",
+			"description": "+1 reach.",
 			"slot": "gloves",
 			"style": "mittens",
 			"colour": "#d9573a",
@@ -1449,7 +1449,7 @@
 			"table": "crab",
 			"rarity": "legendary",
 			"name": "Beach Sandals",
-			"description": "A placeholder for Joe to rename.",
+			"description": "#getthedogsout",
 			"slot": "shoes",
 			"style": "sandals",
 			"colour": "#e0b36a"
@@ -1473,14 +1473,14 @@
 			"table": "whale",
 			"rarity": "epic",
 			"name": "Song Shell",
-			"description": "A placeholder for Joe to rename."
+			"description": "What song does it play?"
 		},
 		{
 			"id": "whale_legendary",
 			"table": "whale",
 			"rarity": "legendary",
 			"name": "Wave Wellies",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Blue and welly.",
 			"slot": "shoes",
 			"style": "wellies",
 			"colour": "#4a76a8"
@@ -1490,7 +1490,7 @@
 			"table": "whale",
 			"rarity": "legendary",
 			"name": "Barnacle Boots",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Many years underwater have coated these in little barnacles.",
 			"slot": "shoes",
 			"style": "boots",
 			"colour": "#6d7b86"
@@ -1514,14 +1514,14 @@
 			"table": "pterodactyl",
 			"rarity": "epic",
 			"name": "Fossil Wing",
-			"description": "A placeholder for Joe to rename."
+			"description": "Show this to an archeologist and they'll be like 'woah awesome'"
 		},
 		{
 			"id": "pterodactyl_legendary",
 			"table": "pterodactyl",
 			"rarity": "legendary",
 			"name": "Crest Cap",
-			"description": "A placeholder for Joe to rename.",
+			"description": "No idea what a crest cap even is ngl",
 			"slot": "hat",
 			"style": "witch",
 			"colour": "#e2a33a"
@@ -1555,14 +1555,14 @@
 			"table": "triceratops",
 			"rarity": "epic",
 			"name": "Frill Fragment",
-			"description": "A placeholder for Joe to rename."
+			"description": "A fragment of... frill?"
 		},
 		{
 			"id": "triceratops_legendary",
 			"table": "triceratops",
 			"rarity": "legendary",
 			"name": "Three-Horn Helm",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Three horns are better than one.",
 			"slot": "hat",
 			"style": "antlers",
 			"colour": "#efe6d0"
@@ -1572,7 +1572,7 @@
 			"table": "triceratops",
 			"rarity": "legendary",
 			"name": "Frill Mittens",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Frilly.",
 			"slot": "gloves",
 			"style": "mittens",
 			"colour": "#c9783a"
@@ -1596,14 +1596,14 @@
 			"table": "stegosaurus",
 			"rarity": "epic",
 			"name": "Tail Spike",
-			"description": "A placeholder for Joe to rename."
+			"description": "Watch out, it's spiky."
 		},
 		{
 			"id": "stegosaurus_legendary",
 			"table": "stegosaurus",
 			"rarity": "legendary",
 			"name": "Plated Hoodie",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Very robust.",
 			"slot": "top",
 			"style": "hoodie",
 			"colour": "#6f9474"
@@ -1613,7 +1613,7 @@
 			"table": "stegosaurus",
 			"rarity": "legendary",
 			"name": "Spiked Collar",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Cheeky.",
 			"slot": "neckwear",
 			"style": "collar",
 			"colour": "#d06a3a"
@@ -1637,7 +1637,7 @@
 			"table": "diplodocus",
 			"rarity": "epic",
 			"name": "Giant Footprint",
-			"description": "A placeholder for Joe to rename."
+			"description": "Woah it's so big."
 		},
 		{
 			"id": "diplodocus_legendary",
@@ -1654,7 +1654,7 @@
 			"table": "diplodocus",
 			"rarity": "legendary",
 			"name": "Long-Neck Staff",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Hello mr staff.",
 			"slot": "walking_stick",
 			"style": "staff",
 			"colour": "#8fa2b0"
@@ -1678,7 +1678,7 @@
 			"table": "t_rex",
 			"rarity": "epic",
 			"name": "Dinosaur Egg",
-			"description": "A placeholder for Joe to rename."
+			"description": "Imagine the macros."
 		},
 		{
 			"id": "t_rex_legendary",
@@ -1695,7 +1695,7 @@
 			"table": "t_rex",
 			"rarity": "legendary",
 			"name": "Stomping Boots",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Stompy stompy.",
 			"slot": "shoes",
 			"style": "boots",
 			"colour": "#4a5a32"
@@ -1719,7 +1719,7 @@
 			"table": "skeleton_dog",
 			"rarity": "epic",
 			"name": "Glow Bone",
-			"description": "A placeholder for Joe to rename."
+			"description": "A bone that glows!"
 		},
 		{
 			"id": "skeleton_dog_legendary",
@@ -1760,7 +1760,7 @@
 			"table": "reindeer",
 			"rarity": "epic",
 			"name": "Sleigh Bell",
-			"description": "A placeholder for Joe to rename."
+			"description": "Jingle jingle."
 		},
 		{
 			"id": "reindeer_legendary",
@@ -1803,14 +1803,14 @@
 			"table": "easter_egg",
 			"rarity": "epic",
 			"name": "Chocolate Coin",
-			"description": "A placeholder for Joe to rename."
+			"description": "Worth one chocolate."
 		},
 		{
 			"id": "easter_egg_legendary",
 			"table": "easter_egg",
 			"rarity": "legendary",
 			"name": "Spring Trainers",
-			"description": "A placeholder for Joe to rename.",
+			"description": "Ready for you to walk with a SPRING in your step AAAAHAHAHHAHAHA",
 			"slot": "shoes",
 			"style": "trainers",
 			"colour": "#a8d8b0"
@@ -1844,7 +1844,7 @@
 			"table": "birthday_cake",
 			"rarity": "epic",
 			"name": "Candle Stub",
-			"description": "A placeholder for Joe to rename."
+			"description": "The stub of a... candle!"
 		},
 		{
 			"id": "birthday_cake_legendary",
